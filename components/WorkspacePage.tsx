@@ -31,6 +31,7 @@ const navigation = [
     { label: "خرید و تأمین‌کنندگان", href: "/purchases", icon: FilePlus2 },
     { label: "هزینه‌ها", href: "/expenses", icon: ArrowDownLeft },
     { label: "درآمدها", href: "/income", icon: ArrowUpLeft },
+    { label: "دریافت و پرداخت", href: "/receivables", icon: ArrowLeftRight },
     { label: "بانک و صندوق", href: "/banking", icon: Landmark }
   ]},
   { title: "مدیریت و تحلیل", links: [
