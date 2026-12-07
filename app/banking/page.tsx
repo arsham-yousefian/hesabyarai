@@ -1,5 +1,5 @@
-import WorkspacePage from "@/components/WorkspacePage";
+import FinanceWorkspace from "@/components/FinanceWorkspace";
 
 export default function Page() {
-  return <WorkspacePage pageKey="banking" />;
+  return <FinanceWorkspace page="banking" />;
 }
