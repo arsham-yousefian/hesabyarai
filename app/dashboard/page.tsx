@@ -49,7 +49,7 @@ const transactions: Tx[] = [
   { id: "INV-1405-0246", title: "دریافت پیش‌پرداخت پروژه", subtitle: "دریافت · گروه فناوری نوین", date: "۲ روز پیش", amount: "۶۰,۰۰۰,۰۰۰", type: "income", status: "تکمیل‌شده", initials: "ف" }
 ];
 
-type NavItem = { label: string; icon: LucideIcon; active?: boolean; badge?: string; special?: boolean };
+type NavItem = { label: string; href: string; icon: LucideIcon; active?: boolean; badge?: string; special?: boolean };
 type NavGroup = { label: string; items: NavItem[] };
 
 const navGroups: NavGroup[] = [

@@ -9,3 +9,7 @@ dev = ["pytest>=8.3", "httpx>=0.27", "ruff>=0.8"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*"]
+namespaces = false
