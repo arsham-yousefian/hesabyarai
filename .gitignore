@@ -1,7 +1,5 @@
-node_modules
-.next
-out
-.env*
-!.env.example
-.DS_Store
-*.log
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]

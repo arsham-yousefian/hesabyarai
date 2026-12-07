@@ -1,65 +1,55 @@
-# حساب‌یار AI — Frontend
+# Hesabyar AI — Backend foundation
 
-رابط کاربری فارسی و RTL برای محصول AI Accountant؛ ساخته‌شده با Next.js App Router، TypeScript، Tailwind CSS و Recharts.
+First backend slice for the accounting core: FastAPI, SQLAlchemy 2.0, PostgreSQL and Alembic.
 
-## اجرا در Windows PowerShell
+## Included
+- Tenant-aware companies, users, roles and company memberships
+- Chart of accounts, fiscal periods and contacts
+- Double-entry journal entries and journal lines
+- Composite foreign keys preventing cross-company references
+- PostgreSQL checks for account types and valid debit/credit lines
+- Deferred PostgreSQL constraint triggers: posted entries require at least two lines and equal debit/credit totals
+- Database immutability for posted entries and lines
+- Accounting service validation and PostgreSQL integration tests
+
+## Windows PowerShell setup
 
 ```powershell
-cd hesabyar-ai-frontend
-npm install
-npm run dev
+py -3.11 -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+docker compose up -d db
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
 
-سپس `http://localhost:3000` را باز کنید. پیش‌نیاز: Node.js نسخه 20.9 یا بالاتر.
+Health endpoint: http://127.0.0.1:8000/health
 
-## مسیرهای پیاده‌سازی‌شده
+## Tests
 
-| مسیر | صفحه |
-|---|---|
-| `/dashboard` | داشبورد مدیریتی |
-| `/accounting` | فهرست اسناد حسابداری |\n| `/accounting/new` | فرم حرفه‌ای ثبت سند حسابداری |
-| `/sales/new` | فرم صدور فاکتور فروش و ارتباط حساب دریافتنی |\n| `/sales` | فروش و فاکتورها |
-| `/purchases` | خرید و تأمین‌کنندگان |
-| `/expenses` | هزینه‌ها |
-| `/income` | درآمدها |
-| `/banking` | بانک و صندوق |
-| `/reports` | گزارش‌های مالی |
-| `/people` | مشتریان و اشخاص |
-| `/assistant` | دستیار هوشمند |
-| `/settings` | تنظیمات |
+Use a separate disposable PostgreSQL test database; never use production data.
 
-## امکانات فعلی
-- رابط فارسی با `lang="fa"` و `dir="rtl"` در ریشه سند
-- سایدبار باز سمت راست، هدر ثابت و طراحی واکنش‌گرا
-- صفحات مستقل برای تمام گزینه‌های اصلی منو
-- جست‌وجو و فیلتر داده‌ها در جدول‌ها
-- فرم‌های نمایشی افزودن اطلاعات
-- صفحه گزارش‌ها، تنظیمات و گفت‌وگوی نمایشی دستیار AI
-- داده‌های کاملاً آزمایشی (Mock Data)
+```powershell
+createdb -h localhost -U hesabyar hesabyar_test
+$env:TEST_DATABASE_URL="postgresql+psycopg://hesabyar:hesabyar@localhost:5432/hesabyar_test"
+$env:DATABASE_URL=$env:TEST_DATABASE_URL
+alembic upgrade head
+pytest -q
+```
 
-## نکته فونت فارسی
-فونت‌ها با اولویت Vazirmatn و سپس فونت‌های سیستمی تعریف شده‌اند. برای نمایش یکسان روی همه دستگاه‌ها، فایل فونت Vazirmatn با مجوز مناسب را در `public/fonts/` قرار دهید و قانون `@font-face` را در `app/globals.css` تعریف کنید. بارگذاری فونت خارجی اجباری نیست.
+Tests skip when `TEST_DATABASE_URL` is unset. The test database must be migrated first. The suite also checks deferred balance enforcement and immutability of posted entries; these are PostgreSQL-specific tests.
 
-## محدودیت نسخه
-این نسخه هنوز به Backend یا دیتابیس متصل نیست. عملیات فرم‌ها و دکمه‌ها نمایشی هستند. ثبت قطعی اسناد و محاسبات مالی باید در Backend و موتور قطعی حسابداری انجام شود؛ AI صرفاً نقش دستیار و پیشنهاددهنده دارد.
-
-## فرم ثبت سند حسابداری
-مسیر `/accounting/new` شامل اطلاعات پایه سند، آرتیکل‌های بدهکار/بستانکار، انتخاب حساب از کدینگ نمونه، محاسبه لحظه‌ای جمع‌ها و اختلاف تراز، کنترل‌های پیش از ارسال، پیوست فایل و پیشنهاد ثبت نمونه است. این فرم صرفاً فرانت‌اند نمایشی است و ثبت واقعی باید در Backend اعتبارسنجی و ذخیره شود.
-
-## فرم صدور فاکتور فروش
-مسیر `/sales/new` شامل انتخاب مشتری، مشخصات فاکتور، اقلام و خدمات، تخفیف، نرخ مالیات قابل تنظیم، مبلغ دریافتی، مانده حساب دریافتنی و پیش‌نمایش سند حسابداری است. صدور واقعی، ثبت سند و ثبت دریافت وجه در این نسخه mock هستند و باید در Backend به‌صورت تراکنش اتمیک پیاده‌سازی شوند.
-
-| `/receivables` | سیستم دریافت، پرداخت و دفتر حساب مشتریان |
-
-## سیستم دریافت و پرداخت
-مسیر `/receivables` شامل نمای کلی دریافت‌ها و پرداخت‌ها، ثبت تراکنش، تخصیص دریافت به فاکتور باز، کنترل سقف مانده فاکتور و دفتر گردش حساب مشتری است. داده‌ها Mock هستند؛ در Backend باید ثبت وجه، تخصیص به فاکتور و سند حسابداری در تراکنش‌های سازگار و قابل حسابرسی انجام شود.
+## Accounting safety notes
+- Call `post_entry()` inside a transaction, e.g. `with SessionLocal.begin() as session: ...`.
+- PostgreSQL deferred triggers validate the final state at COMMIT, including writes bypassing the service.
+- Posted entries and their lines are immutable; corrections require reversal and a replacement entry.
+- Every application query must still be scoped to the authenticated company. Composite FKs do not replace authorization.
+- Amounts are integer Rial; future quantities and fractional measures should use `NUMERIC`, never FLOAT.
+- This is the first core migration, not a complete production system. Authentication, enforced permissions, audit logs, concurrent document numbering, closing workflow, tax rules and sales/purchase/banking modules remain future work.
 
 
-## ماژول‌های مالی نسخه 0.6
-- `/expenses`: مدیریت هزینه‌ها، دسته‌بندی، جست‌وجو و ثبت آزمایشی
-- `/income`: مدیریت درآمدها و وضعیت وصول
-- `/banking`: داشبورد حساب بانکی، تطبیق گردش و بررسی مغایرت‌ها
-- `/reports`: مرکز گزارش‌های مالی و انتخاب دوره/نوع گزارش
-- `/assistant`: رابط گفت‌وگوی دستیار هوشمند با پیشنهادهای آماده و مرزبندی ایمنی
+## Migration verification status
 
-این صفحات در حال حاضر Frontend نمایشی با داده‌های Mock هستند. برای محیط عملیاتی باید API، مجوزها، ثبت سند متوازن، اتصال فایل صورتحساب بانکی و موتور گزارش‌گیری به Backend متصل شوند. دستیار نیز تا زمان اتصال به داده‌های مجاز و retrieval مبتنی بر اسناد قطعی، نباید پاسخ مالی واقعی تلقی شود.
+The migration has been syntax-compiled and Alembic offline SQL generation has succeeded. A live PostgreSQL server was not available in the build environment, so `alembic upgrade head` against a running server and the PostgreSQL integration tests still need to be executed in your local Docker environment. Do not treat offline SQL generation as a substitute for applying the migration to PostgreSQL.
