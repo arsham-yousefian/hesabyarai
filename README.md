@@ -53,3 +53,47 @@ Tests skip when `TEST_DATABASE_URL` is unset. The test database must be migrated
 ## Migration verification status
 
 The migration has been syntax-compiled and Alembic offline SQL generation has succeeded. A live PostgreSQL server was not available in the build environment, so `alembic upgrade head` against a running server and the PostgreSQL integration tests still need to be executed in your local Docker environment. Do not treat offline SQL generation as a substitute for applying the migration to PostgreSQL.
+
+
+## Identity and company APIs (v0.2)
+
+### Security
+- Passwords are hashed with Argon2id through Argon2id (`argon2-cffi`); raw passwords are never returned.
+- JWT access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30).
+- Set a strong random `JWT_SECRET_KEY` in `.env` before any shared or production deployment.
+- Company creation and membership operations require a Bearer access token.
+- A company creator receives the `owner` role and an active membership in the same DB transaction.
+- Only company `owner` and `admin` can add members. `admin` cannot create another admin or owner.
+- Invited users must already have registered accounts; email invitation delivery is not implemented yet.
+
+### Endpoints
+| Method | Path | Purpose | Auth |
+|---|---|---|---|
+| POST | `/api/v1/auth/register` | Register a user and return an access token | Public |
+| POST | `/api/v1/auth/login` | Login and return an access token | Public |
+| GET | `/api/v1/auth/me` | Current user profile | Bearer |
+| POST | `/api/v1/companies` | Create company + owner role + owner membership | Bearer |
+| GET | `/api/v1/companies` | List companies for current user | Bearer |
+| POST | `/api/v1/companies/{company_id}/members` | Add an existing user to company | Bearer + owner/admin |
+| GET | `/api/v1/companies/{company_id}/members` | List company members | Active member |
+
+### Example flow
+1. Register `POST /api/v1/auth/register` with `email`, `full_name`, `password` (minimum 12 characters).
+2. Copy `token.access_token` from the response.
+3. Send `Authorization: Bearer <token>` to `POST /api/v1/companies`.
+4. Register another user, then add that user with `POST /api/v1/companies/{id}/members`, e.g. `{"email":"staff@example.com","role":"accountant"}`.
+
+Apply the new migration after upgrading the package:
+```powershell
+pip install -e ".[dev]"
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+OpenAPI UI: http://127.0.0.1:8000/docs
+
+### Current scope limits
+- This is a first-party API foundation, not a complete identity platform.
+- No email verification, password reset, refresh-token rotation, MFA, invite links, audit trail or rate limiting yet.
+- For production, add those controls, enforce HTTPS, store JWT secret in a secret manager, and review authorization policy.
+- Membership endpoint only accepts an already registered user; invitation email workflow is a separate next task.

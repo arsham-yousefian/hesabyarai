@@ -2,7 +2,7 @@
 name = "hesabyar-ai-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "SQLAlchemy>=2.0.36,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2", "pydantic-settings>=2.6,<3"]
+dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "SQLAlchemy>=2.0.36,<3", "psycopg[binary]>=3.2,<4", "alembic>=1.14,<2", "pydantic-settings>=2.6,<3", "argon2-cffi>=23.1,<26", "PyJWT>=2.10,<3"]
 [project.optional-dependencies]
 dev = ["pytest>=8.3", "httpx>=0.27", "ruff>=0.8"]
 [tool.pytest.ini_options]
