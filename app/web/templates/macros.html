@@ -1,0 +1,60 @@
+{% macro icon(name) -%}
+  <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro company_card() %}
+  <a class="company-card" href="/accounting/chart">
+    <span class="company-mark">{{ icon("building-2") }}</span>
+    <span class="company-copy"><strong>{{ organization.name if organization else "فضای کاری حساب‌یار" }}</strong><small>{{ "حساب سازمانی" if organization else "انتخاب یا ایجاد شرکت" }}</small></span>
+    {{ icon("chevron-down") }}
+  </a>
+{% endmacro %}
+
+{% macro nav() %}
+  {% set icons = {"/dashboard":"layout-dashboard", "/accounting":"book-open", "/accounting/chart":"list-tree",
+    "/sales":"receipt", "/purchases":"file-plus", "/expenses":"arrow-up-left", "/income":"arrow-down-left",
+    "/receivables":"arrow-left-right", "/banking":"landmark", "/reports":"chart-no-axes-column-increasing",
+    "/people":"users", "/assistant":"sparkles", "/settings":"settings-2"} %}
+  <nav aria-label="منوی حساب‌یار">
+    {% for group, links in sidebar %}
+      <div class="nav-section">
+        <p class="nav-group">{{ group }}</p>
+        {% for href, label in links %}
+          {% set current = request.url.path %}
+          {% set active = current == href or (current.startswith(href ~ '/') and not (href == '/accounting' and current.startswith('/accounting/chart'))) %}
+          <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icons[href]) }}<span>{{ label }}</span></a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </nav>
+{% endmacro %}
+
+{% macro token(csrf) -%}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+{%- endmacro %}
+
+{% macro field(label, name, value="", type="text", required=false, maximum=200, ltr=false) %}
+  <label>{{ label }}
+    <input name="{{ name }}" value="{{ value or '' }}" type="{{ type }}" maxlength="{{ maximum }}"
+           {% if required %}required{% endif %}{% if ltr %} dir="ltr"{% endif %}>
+  </label>
+{% endmacro %}
+
+{% macro select(label, name, options, value="", empty=none) %}
+  <label>{{ label }}
+    <select name="{{ name }}">
+      {% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+      {% for key, label in options %}
+        <option value="{{ key }}"{% if key|string == value|string %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro cards(items) %}
+  <div class="cards">
+    {% for label, amount, unit in items %}
+      <div class="panel metric"><span>{{ label }}</span><strong><bdi>{{ amount }}</bdi></strong>{% if unit %}<small>{{ unit }}</small>{% endif %}</div>
+    {% endfor %}
+  </div>
+{% endmacro %}

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block actions %}{% if action %}<a class="button primary" href="{{ action[0] }}">{{ action[1] }}</a>{% endif %}{% endblock %}
+{% block content %}
+  {% include "finance_rows.html" %}
+{% endblock %}

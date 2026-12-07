@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select %}
+{% set path = "/accounting/chart" %}
+{% set company_path = path ~ "?company=" ~ organization.id if organization else path %}
+{% block top_actions %}
+  {% if user %}
+    <form method="post" action="{{ path }}/logout">{{ token(csrf) }}<button type="submit">خروج</button></form>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  {% if not user %}
+    <form method="post" action="{{ path }}/session" class="panel narrow stack">
+      {{ token(csrf) }}
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <h2>{{ "ایجاد حساب کاربری" if mode == "register" else "ورود به حساب کاربری" }}</h2>
+      {% if mode == "register" %}{{ field("نام و نام خانوادگی", "full_name", required=true) }}{% endif %}
+      <label>ایمیل<input type="email" name="email" dir="ltr" required autocomplete="email" maxlength="320"></label>
+      <label>رمز عبور<input type="password" name="password" dir="ltr" required maxlength="128"
+        {% if mode == "register" %}minlength="12" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}></label>
+      <div class="actions">
+        <button class="primary">{{ "ثبت‌نام" if mode == "register" else "ورود" }}</button>
+        <a class="button" href="{{ path }}{% if mode != 'register' %}?mode=register{% endif %}">{{ "حساب کاربری دارم" if mode == "register" else "ایجاد حساب کاربری" }}</a>
+      </div>
+    </form>
+  {% elif not company_list %}
+    <form method="post" action="{{ path }}/change/company" class="panel narrow stack">
+      {{ token(csrf) }}
+      <h2>ایجاد نخستین شرکت</h2>
+      {{ field("نام شرکت", "name", values.get("name", ""), required=true) }}
+      <div><button class="primary">ایجاد شرکت</button></div>
+    </form>
+  {% else %}
+    <div class="toolbar">
+      <form method="get" action="{{ path }}" class="filters">
+        {{ select("انتخاب شرکت", "company", company_choices, organization.id if organization else "", "انتخاب کنید") }}
+        <button>نمایش شرکت</button>
+      </form>
+      {% if chart %}<span class="muted">دسترسی {{ roles[chart.role] }}</span>{% endif %}
+    </div>
+    {% if chart %}
+      <nav class="tabs" aria-label="بخش کدینگ">
+        <a class="button {{ 'selected' if tab == 'accounts' }}" href="{{ company_path }}">درخت حساب‌ها</a>
+        <a class="button {{ 'selected' if tab == 'defaults' }}" href="{{ company_path }}&amp;tab=defaults">حساب‌های پیش‌فرض</a>
+      </nav>
+      {% if tab == "defaults" %}
+        <section class="panel" aria-label="انتساب حساب‌های پیش‌فرض">
+        {% for item, assigned, candidates in defaults %}
+          <div class="default-row">
+            {% if chart.can_manage %}
+              <form method="post" action="{{ path }}/change/default" class="default-form">
+                {{ token(csrf) }}
+                <input type="hidden" name="company" value="{{ organization.id }}">
+                <input type="hidden" name="tab" value="defaults">
+                <input type="hidden" name="purpose" value="{{ item.purpose }}">
+                <div class="default-account-field">
+                  <label for="default-{{ item.purpose }}">{{ item.label }}</label>
+                  <select id="default-{{ item.purpose }}" name="account" required {% if not candidates %}disabled{% endif %}>
+                    <option value="">{{ "انتخاب حساب" if candidates else "حساب قابل انتخاب وجود ندارد" }}</option>
+                    {% if assigned and assigned not in candidates %}<option selected disabled value="{{ assigned.id }}">{{ assigned.name }} · {{ assigned.code }}</option>{% endif %}
+                    {% for account in candidates %}<option value="{{ account.id }}"{% if account.id == item.account_id %} selected{% endif %}>{{ account.name }} · {{ account.code }}</option>{% endfor %}
+                  </select>
+                </div>
+                <button{% if not candidates %} disabled{% endif %}>ذخیره</button>
+              </form>
+            {% else %}
+              <strong>{{ item.label }}</strong>
+              <span>{% if assigned %}{{ assigned.name }} · <bdi dir="ltr">{{ assigned.code }}</bdi>{% else %}تعیین نشده{% endif %}</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+        </section>
+      {% else %}
+        {% if chart.can_manage %}
+          <div class="actions">
+            <a class="button primary" href="{{ company_path }}&amp;new=1#editor">حساب کل جدید</a>
+            {% if chart.defaults|selectattr("account_id", "none")|list %}
+              <form method="post" action="{{ path }}/change/seed">
+                {{ token(csrf) }}<input type="hidden" name="company" value="{{ organization.id }}">
+                <button>اعمال الگوی پایه</button>
+              </form>
+            {% endif %}
+          </div>
+          {% if target or parent or creating %}
+            {% set level = target.level if target else (parent.level + 1 if parent else 1) %}
+            <form id="editor" class="panel stack" method="post" action="{{ path }}/change/{{ 'updated' if target else 'created' }}">
+              {{ token(csrf) }}<input type="hidden" name="company" value="{{ organization.id }}">
+              {% if target %}
+                <input type="hidden" name="account" value="{{ target.id }}"><input type="hidden" name="edit" value="{{ target.id }}">
+              {% elif parent %}
+                <input type="hidden" name="parent" value="{{ parent.id }}">
+              {% else %}
+                <input type="hidden" name="new" value="1">
+              {% endif %}
+              <h2>{% if target %}ویرایش {{ target.name }}{% else %}حساب {{ levels[level] }} جدید{% endif %}</h2>
+              {% if parent %}<p class="muted">حساب والد {{ parent.name }} · <bdi>{{ parent.code }}</bdi></p>{% endif %}
+              <div class="fields">
+                {% if not target %}{{ field("کد حساب", "code", values.get("code", ""), maximum=40, required=true, ltr=true) }}{% endif %}
+                {{ field("نام حساب", "name", values.get("name", target.name if target else ""), required=true) }}
+                {% if not target and not parent %}{{ select("نوع حساب", "account_type", types.items(), values.get("account_type", "asset")) }}{% endif %}
+                {% if not target %}{{ select("ماهیت حساب", "normal_balance", balances.items(), values.get("normal_balance", ""), "بر اساس نوع حساب") }}{% endif %}
+              </div>
+              {% if not target and level == 2 %}
+                <label class="inline"><input name="is_group" value="1" type="checkbox"{% if values.get("is_group") %} checked{% endif %}> گروهی برای ایجاد حساب تفصیلی</label>
+              {% endif %}
+              <div class="actions"><button class="primary">ذخیره حساب</button><a class="button" href="{{ company_path }}">انصراف</a></div>
+            </form>
+          {% endif %}
+        {% endif %}
+        <section class="panel flush" aria-label="فهرست حساب‌ها">
+          <form method="get" action="{{ path }}" class="filters section-pad">
+            <input type="hidden" name="company" value="{{ organization.id }}">
+            {{ field("جست‌وجوی حساب", "q", request.query_params.get("q", ""), type="search") }}
+            <label class="inline"><input name="active" value="1" type="checkbox"{% if request.query_params.get("active") == "1" %} checked{% endif %}> فقط فعال‌ها</label>
+            <button>جست‌وجو</button>
+          </form>
+          {% if rows %}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>نام و کد</th><th>سطح</th><th>نوع حساب</th><th>ماهیت</th><th>وضعیت</th>{% if chart.can_manage %}<th>عملیات</th>{% endif %}</tr></thead>
+                <tbody>
+                {% for account in rows %}
+                  <tr>
+                    <td class="level-{{ account.level }}{{ ' group-account' if account.is_group }}">{{ account.name }} <bdi dir="ltr">{{ account.code }}</bdi></td>
+                    <td>{{ levels.get(account.level, account.level) }} · {{ "گروهی" if account.is_group else "قابل ثبت" }}</td>
+                    <td>{{ types[account.account_type] }}</td><td>{{ balances[account.normal_balance] }}</td>
+                    <td><span class="pill {{ 'positive' if account.is_active }}">{{ "فعال" if account.is_active else "غیرفعال" }}</span></td>
+                    {% if chart.can_manage %}
+                      <td><div class="actions small">
+                        {% if account.is_active and account.is_group and account.level in (1, 2) %}
+                          <a class="button" href="{{ company_path }}&amp;parent={{ account.id }}#editor">زیرحساب</a>
+                        {% endif %}
+                        <a class="button" href="{{ company_path }}&amp;edit={{ account.id }}#editor">ویرایش</a>
+                        <form method="post" action="{{ path }}/change/updated">
+                          {{ token(csrf) }}
+                          <input type="hidden" name="company" value="{{ organization.id }}">
+                          <input type="hidden" name="account" value="{{ account.id }}">
+                          <input type="hidden" name="is_active" value="{{ '0' if account.is_active else '1' }}">
+                          <button>{{ "غیرفعال‌سازی" if account.is_active else "فعال‌سازی" }}</button>
+                        </form>
+                      </div></td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="section-pad muted">{{ "حسابی با این فیلتر پیدا نشد." if chart.accounts else "هنوز حسابی برای این شرکت تعریف نشده است." }}</p>
+          {% endif %}
+        </section>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import token %}
+{% block content %}
+  <div class="split">
+    <section class="panel stack">
+      <h2>گفت‌وگو با حساب‌یار</h2>
+      <p class="message">سلام! از پرسش‌های نمونه برای آزمایش رابط دستیار مالی استفاده کنید.</p>
+      {% for role, message in messages %}<p class="message {{ role }}">{{ message }}</p>{% endfor %}
+      <form method="post" class="stack">
+        {{ token(csrf) }}<label id="question">پرسش<textarea name="prompt" required maxlength="600">{{ draft }}</textarea></label>
+        <div><button class="primary">ارسال</button></div>
+      </form>
+    </section>
+    <section class="panel stack">
+      <h2>پرسش‌های پیشنهادی</h2>
+      {% for prompt in prompts %}<a class="button" href="/assistant?prompt={{ prompt|urlencode }}#question">{{ prompt }}</a>{% endfor %}
+    </section>
+  </div>
+{% endblock %}

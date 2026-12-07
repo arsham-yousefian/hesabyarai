@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | حساب‌یار AI</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/workspace.css?v=2">
+</head>
+<body>
+  {% from "macros.html" import nav, icon, company_card with context %}
+  <a class="skip" href="#main">رفتن به محتوا</a>
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard">
+      <span class="brand-mark">{{ icon("activity") }}</span>
+      <span><strong>حساب‌یار <bdi>AI</bdi></strong><small>مدیریت مالی</small></span>
+    </a>
+    {{ company_card() }}
+    {{ nav() }}
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="header-left">
+        <details class="mobile-nav">
+          <summary aria-label="باز کردن منو">{{ icon("menu") }} <span>منو</span></summary>
+          <div class="mobile-links">{{ company_card() }}{{ nav() }}</div>
+        </details>
+        <div class="top-context">
+          <span class="top-label">{{ "داشبورد" if request.url.path == "/dashboard" else title }}</span>
+          <small>پنل مدیریت مالی</small>
+        </div>
+      </div>
+      <div class="top-actions">
+        {% block top_actions %}{% endblock %}
+        {% if finance is defined or organization %}
+          <a class="header-profile" href="/settings" aria-label="تنظیمات شرکت">
+            <span class="avatar">{{ finance.user.full_name[:1] if finance is defined else organization.name[:1] }}</span>
+            <span class="profile-copy"><strong>{{ finance.user.full_name if finance is defined else organization.name }}</strong><small>{{ "فضای شرکت" if finance is undefined else {"owner":"مالک شرکت","admin":"مدیر شرکت","accountant":"حسابدار","viewer":"مشاهده‌گر"}.get(finance.role, "عضو شرکت") }}</small></span>
+          </a>
+        {% elif not user %}
+          <a class="button header-signin" href="/accounting/chart">{{ icon("log-in") }} ورود</a>
+        {% endif %}
+      </div>
+    </header>
+    <main id="main">
+      <div class="page-head">
+        <div>
+          <h1>{% block heading %}{{ title }}{% endblock %}</h1>
+          {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+        </div>
+        {% block actions %}{% endblock %}
+      </div>
+      {% block demo_notice %}
+        {% if demo %}<p class="notice demo">{{ icon("sparkles") }} محیط نمایشی با داده‌های نمونه</p>{% endif %}
+      {% endblock %}
+      {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+      {% if notice %}<p class="notice success" role="status">{{ icon("circle-check") }} {{ notice }}</p>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

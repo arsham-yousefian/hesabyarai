@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field %}
+{% set journal = kind == "journal" %}
+{% set headings = {"account": "حساب", "debit": "بدهکار", "credit": "بستانکار", "title": "عنوان",
+    "description": "شرح ردیف", "quantity": "تعداد", "price": "قیمت", "discount": "تخفیف"} %}
+{% block actions %}
+  <div class="actions">
+    <a class="button" href="{{ base }}">فهرست</a>
+    {% if record and not journal and record.journal_id %}
+      <a class="button" href="/accounting/{{ record.journal_id }}">سند مرتبط</a>
+      <a class="button" href="/receivables">دریافت یا پرداخت</a>
+    {% endif %}
+  </div>
+{% endblock %}
+{% block content %}
+  {% if record %}
+    <section class="panel toolbar"><strong>شماره <bdi>{{ record.entry_number if journal else record.number }}</bdi></strong><span class="pill">{{ status }}</span></section>
+  {% endif %}
+  {% if totals %}
+    <div class="cards">
+    {% for label, amount in totals %}
+      <div class="panel metric"><span>{{ label }}</span><strong><bdi>{{ finance.money(amount) }}</bdi></strong><small>{{ finance.unit }}</small></div>
+    {% endfor %}
+    </div>
+  {% endif %}
+  <form method="post" class="stack">
+    {{ token(csrf) }}
+    <input type="hidden" name="key" value="{{ key }}">
+    <fieldset class="panel stack" {% if not editable %}disabled{% endif %}>
+      <legend>مشخصات {{ "سند" if journal else "فاکتور" }}</legend>
+      <div class="fields">
+        {% if not journal %}
+          <label>طرف حساب<select name="contact">
+            <option value="">انتخاب کنید</option>
+            {% for contact in contacts %}<option value="{{ contact.id }}"{% if fields.contact == contact.id|string %} selected{% endif %}>{{ contact.name }}</option>{% endfor %}
+          </select></label>
+          {{ field("شماره فاکتور", "number", fields.number, ltr=true) }}
+          {{ field("سررسید میلادی", "due", fields.due, type="date") }}
+        {% endif %}
+        {{ field("تاریخ میلادی", "date", fields.date, type="date") }}
+        {% if not journal %}
+          {{ field("تخفیف کلی به " ~ finance.unit, "discount", fields.discount, ltr=true) }}
+          {{ field("نرخ مالیات آزمایشی (درصد)", "tax", fields.tax, ltr=true) }}
+        {% endif %}
+      </div>
+      <label>شرح کلی<textarea name="description" rows="2" maxlength="400">{{ fields.description }}</textarea></label>
+    </fieldset>
+    <fieldset class="panel flush" {% if not editable %}disabled{% endif %}>
+      <legend>ردیف‌ها · {{ finance.unit }}</legend>
+      <div class="table-wrap">
+        <table class="row-form">
+          <thead><tr>{% for name in line_fields %}<th>{{ headings[name] }}</th>{% endfor %}{% if editable %}<th>عملیات</th>{% endif %}</tr></thead>
+          <tbody>
+          {% for line in lines %}
+            <tr>
+              {% for name in line_fields %}
+                <td>
+                  {% if name == "account" %}
+                    <select name="line_account" aria-label="حساب ردیف {{ loop.index }}">
+                      <option value="">انتخاب حساب</option>
+                      {% if line.account and line.account not in accounts|map(attribute='id')|map('string')|list %}
+                        <option value="{{ line.account }}" selected>{{ line.account }}</option>
+                      {% endif %}
+                      {% for account in accounts %}<option value="{{ account.id }}"{% if account.id|string == line.account %} selected{% endif %}>{{ account.code }} · {{ account.name }}</option>{% endfor %}
+                    </select>
+                  {% else %}
+                    <input name="line_{{ name }}" value="{{ line[name] if line[name] is not none else '' }}" maxlength="200" aria-label="{{ headings[name] }}"
+                      {% if name in ("debit","credit","price","discount","quantity") %}inputmode="decimal" dir="ltr"{% endif %}>
+                  {% endif %}
+                </td>
+              {% endfor %}
+              {% if editable %}<td><button name="action" value="remove:{{ loop.index0 }}"{% if lines|length <= minimum %} disabled{% endif %}>حذف ردیف</button></td>{% endif %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </fieldset>
+    {% if editable %}
+      <div class="actions">
+        <button name="action" value="add">افزودن ردیف</button>
+        <button name="action" value="calculate">محاسبه</button>
+        <button class="primary" name="action" value="save">ذخیره پیش‌نویس</button>
+      </div>
+    {% endif %}
+  </form>
+  {% if record and finance.can_post and not posted %}
+    <form method="post" class="panel actions">{{ token(csrf) }}<button class="primary" name="action" value="post">ثبت قطعی {{ "سند" if journal else "فاکتور" }}</button></form>
+  {% endif %}
+{% endblock %}

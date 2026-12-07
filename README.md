@@ -1,99 +1,62 @@
-# Hesabyar AI — Backend foundation
+# حساب‌یار AI | نسخهٔ تست دستی
 
-First backend slice for the accounting core: FastAPI, SQLAlchemy 2.0, PostgreSQL and Alembic.
+این نسخه با Python و FastAPI اجرا می‌شود. در شرکت آزمایشی، کدینگ، اسناد، فاکتورها، دریافت و پرداخت، گردش‌های واردشدهٔ بانک و گزارش‌ها داده‌های مشترک PostgreSQL را می‌خوانند. داده‌های اولیهٔ شرکت آزمایشی ساختگی‌اند و در همان پایگاه آزمایشی ذخیره می‌شوند.
 
-## Included
-- Tenant-aware companies, users, roles and company memberships
-- Chart of accounts, fiscal periods and contacts
-- Double-entry journal entries and journal lines
-- Composite foreign keys preventing cross-company references
-- PostgreSQL checks for account types and valid debit/credit lines
-- Deferred PostgreSQL constraint triggers: posted entries require at least two lines and equal debit/credit totals
-- Database immutability for posted entries and lines
-- Accounting service validation and PostgreSQL integration tests
+## راه‌اندازی ویندوز
 
-## Windows PowerShell setup
+از پوشه‌ای که `pyproject.toml` در آن است، دستورهای PowerShell را اجرا کنید. PostgreSQL با Docker یا نصب محلی قابل راه‌اندازی است.
 
 ```powershell
 py -3.11 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
 docker compose up -d db
 alembic upgrade head
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
-Health endpoint: http://127.0.0.1:8000/health
+برای ارتقای یک نصب موجود، تنظیمات `.env` و پایگاه داده‌اش را نگه دارید و `alembic upgrade head` را روی همان پایگاه اجرا کنید. از پایگاه جداگانه برای تست دستی و تست خودکار استفاده کنید.
 
-## Tests
+### macOS و Linux
 
-Use a separate disposable PostgreSQL test database; never use production data.
-
-```powershell
-createdb -h localhost -U hesabyar hesabyar_test
-$env:TEST_DATABASE_URL="postgresql+psycopg://hesabyar:hesabyar@localhost:5432/hesabyar_test"
-$env:DATABASE_URL=$env:TEST_DATABASE_URL
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+cp .env.example .env
+docker compose up -d db
 alembic upgrade head
-pytest -q
+python -m uvicorn app.main:app --reload
 ```
 
-Tests skip when `TEST_DATABASE_URL` is unset. The test database must be migrated first. The suite also checks deferred balance enforcement and immutability of posted entries; these are PostgreSQL-specific tests.
+[داشبورد](http://127.0.0.1:8000/dashboard)، [کدینگ حساب‌ها](http://127.0.0.1:8000/accounting/chart) و [API موجود](http://127.0.0.1:8000/docs) از یک سرور ارائه می‌شوند. ورود یک‌کلیکی شرکت ساختگی از روی `DEMO_MODE` در `.env` فعال می‌شود. مبلغ‌ها برای شرکت ریالی در فرم‌ها به تومان و در دفتر به ریال ذخیره می‌شوند. تاریخ فرم‌ها میلادی است.
 
-## Accounting safety notes
-- Call `post_entry()` inside a transaction, e.g. `with SessionLocal.begin() as session: ...`.
-- PostgreSQL deferred triggers validate the final state at COMMIT, including writes bypassing the service.
-- Posted entries and their lines are immutable; corrections require reversal and a replacement entry.
-- Every application query must still be scoped to the authenticated company. Composite FKs do not replace authorization.
-- Amounts are integer Rial; future quantities and fractional measures should use `NUMERIC`, never FLOAT.
-- This is the first core migration, not a complete production system. Authentication, enforced permissions, audit logs, concurrent document numbering, closing workflow, tax rules and sales/purchase/banking modules remain future work.
+## سناریوی تست دستی
 
+1. در داشبورد روی **ورود به شرکت آزمایشی** بزنید. شرکت نمونه با کدینگ پایه، دورهٔ مالی باز، یک مشتری، یک تأمین‌کننده و چند سند قطعی آماده است.
+2. در **فروش و فاکتورها** فاکتور جدید بسازید، یک ردیف خدمات اضافه کنید و **ذخیره پیش‌نویس** را بزنید. پس از بررسی مبلغ، **ثبت قطعی فاکتور** را بزنید و لینک **سند مرتبط** را باز کنید. خرید نیز با همین گردش‌کار از منوی خرید در دسترس است.
+3. در **دریافت و پرداخت** همان فاکتور را انتخاب کنید و بخشی از مانده را دریافت کنید. ماندهٔ فاکتور و سند این دریافت را بررسی کنید.
+4. در **بانک و صندوق**، CSV را به شکل زیر وارد کنید. تاریخ و مبلغ را از دریافت مرحلهٔ قبل بگیرید. برای پرداخت وجه، مبلغ منفی وارد کنید.
 
-## Migration verification status
+```csv
+date,amount,reference
+2026-12-07,500000,BANK-TEST-1
+```
 
-The migration has been syntax-compiled and Alembic offline SQL generation has succeeded. A live PostgreSQL server was not available in the build environment, so `alembic upgrade head` against a running server and the PostgreSQL integration tests still need to be executed in your local Docker environment. Do not treat offline SQL generation as a substitute for applying the migration to PostgreSQL.
+5. اگر همان حساب بانک، تاریخ و مبلغ در سند قطعی وجود داشته باشد، سند پیشنهادی را انتخاب و **تأیید تطبیق** کنید.
+6. در **اسناد حسابداری** مقدار بدهکار و بستانکار یک پیش‌نویس دستی را متفاوت وارد کنید. ثبت قطعی باید رد شود. بعد از متوازن‌کردن ردیف‌ها، سند را قطعی کنید و در **تراز آزمایشی** نتیجه را ببینید.
+7. هزینه یا درآمد ثبت کنید و **گزارش سود و زیان** را دوباره باز کنید. در **دستیار مالی** از «سود و زیان چقدر است؟» یا «مانده مطالبات چقدر است؟» استفاده کنید تا محاسبه و لینک گزارش منبع را ببینید.
 
+## محدودهٔ تست
 
-## Identity and company APIs (v0.2)
+دستیار پاسخ‌های محاسباتی را از اسناد قطعی و مانده‌ها می‌گیرد. ورود گردش بانک با CSV انجام می‌شود. مدل زبانی خارجی، OCR، وب‌سرویس بانک و ارسال صورتحساب به سامانه مؤدیان در این نسخه راه‌اندازی نشده‌اند. نرخ مالیات ورودی برای تست جریان محاسبه است.
 
-### Security
-- Passwords are hashed with Argon2id through Argon2id (`argon2-cffi`); raw passwords are never returned.
-- JWT access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30).
-- Set a strong random `JWT_SECRET_KEY` in `.env` before any shared or production deployment.
-- Company creation and membership operations require a Bearer access token.
-- A company creator receives the `owner` role and an active membership in the same DB transaction.
-- Only company `owner` and `admin` can add members. `admin` cannot create another admin or owner.
-- Invited users must already have registered accounts; email invitation delivery is not implemented yet.
+## تست خودکار
 
-### Endpoints
-| Method | Path | Purpose | Auth |
-|---|---|---|---|
-| POST | `/api/v1/auth/register` | Register a user and return an access token | Public |
-| POST | `/api/v1/auth/login` | Login and return an access token | Public |
-| GET | `/api/v1/auth/me` | Current user profile | Bearer |
-| POST | `/api/v1/companies` | Create company + owner role + owner membership | Bearer |
-| GET | `/api/v1/companies` | List companies for current user | Bearer |
-| POST | `/api/v1/companies/{company_id}/members` | Add an existing user to company | Bearer + owner/admin |
-| GET | `/api/v1/companies/{company_id}/members` | List company members | Active member |
+پس از تنظیم `DATABASE_URL` و `TEST_DATABASE_URL` روی یک پایگاه آزمایشی جداگانه اجرا کنید:
 
-### Example flow
-1. Register `POST /api/v1/auth/register` with `email`, `full_name`, `password` (minimum 12 characters).
-2. Copy `token.access_token` from the response.
-3. Send `Authorization: Bearer <token>` to `POST /api/v1/companies`.
-4. Register another user, then add that user with `POST /api/v1/companies/{id}/members`, e.g. `{"email":"staff@example.com","role":"accountant"}`.
-
-Apply the new migration after upgrading the package:
-```powershell
-pip install -e ".[dev]"
+```text
 alembic upgrade head
-uvicorn app.main:app --reload
+python -m pytest -q
 ```
-
-OpenAPI UI: http://127.0.0.1:8000/docs
-
-### Current scope limits
-- This is a first-party API foundation, not a complete identity platform.
-- No email verification, password reset, refresh-token rotation, MFA, invite links, audit trail or rate limiting yet.
-- For production, add those controls, enforce HTTPS, store JWT secret in a secret manager, and review authorization policy.
-- Membership endpoint only accepts an already registered user; invitation email workflow is a separate next task.

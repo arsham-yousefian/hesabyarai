@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+  <nav class="tabs" aria-label="تنظیمات">
+    {% for key, label, _ in tabs %}<a class="button {{ 'selected' if key == selected[0] }}" href="/settings?tab={{ key }}">{{ label }}</a>{% endfor %}
+  </nav>
+  <section class="panel stack">
+    <h2>{{ selected[1] }}</h2>
+    <p>{{ selected[2] }}</p>
+    {% if selected[0] in ("company", "roles", "accounts") %}<div><a class="button" href="/accounting/chart">بازکردن کدینگ شرکت</a></div>{% endif %}
+  </section>
+{% endblock %}

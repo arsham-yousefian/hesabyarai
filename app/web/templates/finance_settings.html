@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select %}
+{% block content %}
+  <section class="panel stack">
+    <h2>دوره‌های مالی {{ organization.name }}</h2>
+    <div class="table-wrap"><table>
+    <thead><tr><th>نام دوره</th><th>شروع میلادی</th><th>پایان میلادی</th><th>وضعیت</th></tr></thead><tbody>
+    {% for period in periods %}
+      <tr><td>{{ period.name }}</td><td><bdi>{{ period.start_date }}</bdi></td><td><bdi>{{ period.end_date }}</bdi></td><td>{{ "باز" if period.status == "open" else "بسته" }}</td></tr>
+    {% else %}<tr><td colspan="4">دوره‌ای برای این شرکت تعریف نشده است.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if finance.can_post %}
+      <form class="stack" method="post">
+        {{ token(csrf) }}<input type="hidden" name="type" value="period">
+        <div class="fields">{{ field("نام دوره", "name", required=true) }}
+          {{ field("آغاز دوره", "start", "", type="date", required=true) }}
+          {{ field("پایان دوره", "end", "", type="date", required=true) }}</div>
+        <div><button class="primary">ایجاد دوره مالی</button></div>
+      </form>
+    {% endif %}
+  </section>
+  {% if finance.can_post %}
+    <section class="panel stack">
+      <h2>اعضای شرکت</h2>
+      <div class="table-wrap"><table><thead><tr><th>نام</th><th>نقش</th></tr></thead><tbody>
+        {% for member in members %}<tr><td>{{ member.user.full_name }}</td><td>{{ member.role }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <form class="stack" method="post">
+        {{ token(csrf) }}<input type="hidden" name="type" value="member">
+        <div class="fields">{{ field("ایمیل عضو ثبت‌نام‌شده", "email", type="email", required=true, ltr=true) }}
+          {{ select("نقش", "role", (("accountant","حسابدار"),("viewer","مشاهده‌گر"),("admin","مدیر"))) }}</div>
+        <div><button class="primary">افزودن عضو</button></div>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

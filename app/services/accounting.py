@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
-from app.models.accounting import JournalEntry
+from app.models.accounting import Account, JournalEntry
 
 class AccountingValidationError(ValueError):
     pass
@@ -34,6 +34,15 @@ def post_entry(session: Session, *, company_id, entry_id) -> JournalEntry:
     if not (entry.fiscal_period.start_date <= entry.entry_date <= entry.fiscal_period.end_date):
         raise AccountingValidationError("Entry date is outside its fiscal period.")
     validate_entry(entry)
+    account_ids = {line.account_id for line in entry.lines}
+    accounts = session.scalars(
+        select(Account)
+        .where(Account.company_id == company_id, Account.id.in_(account_ids))
+        .order_by(Account.id)
+        .with_for_update(read=True)
+    ).all()
+    if len(accounts) != len(account_ids) or any(account.is_group or not account.is_active for account in accounts):
+        raise AccountingValidationError("Journal lines require active posting accounts in the company.")
     entry.status = "posted"
     entry.posted_at = datetime.now(timezone.utc)
     session.flush()
