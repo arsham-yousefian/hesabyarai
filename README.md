@@ -118,3 +118,7 @@ For the Next.js app, run FastAPI on port 8000 and Next.js on port 3000 during de
 The company-scoped financial API is available under `/api/v1/companies/{company_id}/finance`. It covers people, chart read access, journal drafts/posting, sales and purchase invoice lifecycle, invoice settlements, expenses/income, bank statement import and reconciliation. The consolidated Next.js entry point is `/finance`; the legacy financial page paths redirect to their matching module. See `docs/PHASE3_FINANCIAL_API.md` for the endpoint contract and known UI gaps.
 
 Configure `FASTAPI_INTERNAL_URL` for the Next.js rewrite when the backend is not running at `http://127.0.0.1:8000`.
+
+## Phase 3.1 — Complete Financial UI
+
+See [`docs/PHASE3_1_FINANCIAL_UI.md`](docs/PHASE3_1_FINANCIAL_UI.md) for the delivered finance workspace, added endpoints, test status, manual end-to-end scenario, and production gates.

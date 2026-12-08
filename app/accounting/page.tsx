@@ -1,1 +1,2 @@
-import { redirect } from "next/navigation";\nexport default function Page() { redirect("/finance?module=documents"); }\n
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/finance?module=documents"); }

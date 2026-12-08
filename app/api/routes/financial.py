@@ -17,6 +17,7 @@ from app.models.accounting import Contact, Account, JournalEntry, JournalLine
 from app.models.finance import Invoice, InvoiceLine, Payment, BankMovement
 from app.services import finance
 from app.services.finance import Posting, InvoiceItem, FinanceError
+from app.schemas.financial import JournalIn
 
 router = APIRouter(prefix="/api/v1/companies/{company_id}/finance", tags=["Financial modules"])
 MANAGERS = {"owner", "admin"}
@@ -60,18 +61,6 @@ class PersonOut(PersonIn):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     is_active: bool
-
-class JournalLineIn(BaseModel):
-    account_id: UUID
-    contact_id: UUID | None = None
-    description: str | None = None
-    debit: int = Field(ge=0, le=9_000_000_000_000_000)
-    credit: int = Field(ge=0, le=9_000_000_000_000_000)
-
-class JournalIn(BaseModel):
-    entry_date: date
-    description: str = Field(min_length=1, max_length=2000)
-    lines: list[JournalLineIn] = Field(min_length=2, max_length=200)
 
 class InvoiceLineIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
@@ -161,10 +150,12 @@ def post_document(company_id: UUID, entry_id: UUID, db: Session=Depends(get_db),
     return run_finance(db,action)
 
 def invoice_dict(db, row):
+    paid = int(finance.total_settled(db, row.company_id, row.id) or 0)
+    contact = db.scalar(select(Contact).where(Contact.company_id == row.company_id, Contact.id == row.contact_id))
     return {"id":str(row.id),"direction":row.direction,"number":row.number,"contact_id":str(row.contact_id),
-            "issued_on":row.issued_on,"due_date":row.due_date,"description":row.description,
-            "amount":row.amount,"tax":row.tax,"discount":row.discount,"posted":bool(row.journal_id),
-            "paid":finance.total_settled(db,row.company_id,row.id)}
+            "contact_name":contact.name if contact else "—", "issued_on":row.issued_on,"due_date":row.due_date,
+            "description":row.description,"amount":row.amount,"tax":row.tax,"discount":row.discount,
+            "posted":bool(row.journal_id),"paid":paid,"remaining":max(0, int(row.amount) - paid)}
 
 @router.get("/invoices")
 def invoices(company_id: UUID, direction: str | None=None, db: Session=Depends(get_db), user: User=Depends(get_current_user)):
@@ -240,23 +231,76 @@ def import_bank(company_id: UUID, payload: BankImportIn, db: Session=Depends(get
         reader=csv.DictReader(StringIO(payload.csv_text.strip()),strict=True)
         if set(reader.fieldnames or [])!={"date","amount","reference"}: raise FinanceError("سرستون‌ها باید date,amount,reference باشند.")
         count=0
-        for row in reader:
-            booked=date.fromisoformat(row["date"]); amount=int(row["amount"]); ref=row["reference"].strip()
-            if not ref or not amount: raise FinanceError("مبلغ و شناسه گردش الزامی است.")
+        for index, row in enumerate(reader, start=1):
+            if index > 1000:
+                raise FinanceError("در هر بار حداکثر ۱۰۰۰ گردش بانکی قابل ورود است.")
+            try:
+                booked=date.fromisoformat((row.get("date") or "").strip())
+                amount=int((row.get("amount") or "").strip())
+                ref=(row.get("reference") or "").strip()
+            except (TypeError, ValueError) as exc:
+                raise FinanceError(f"اطلاعات تاریخ یا مبلغ در ردیف {index} معتبر نیست.") from exc
+            if not ref or not amount or abs(amount) > 9_000_000_000_000_000:
+                raise FinanceError(f"مبلغ و شناسه گردش در ردیف {index} الزامی و معتبر است.")
             existing=db.scalar(select(BankMovement).where(BankMovement.company_id==company_id,BankMovement.account_id==account,BankMovement.reference==ref))
             if existing: continue
             db.add(BankMovement(company_id=company_id,account_id=account,booked_on=booked,amount=amount,reference=ref,created_by=user.id)); count+=1
         return {"imported":count}
     return run_finance(db,action)
 
+@router.get("/banking/{movement_id}/candidates")
+def bank_match_candidates(company_id: UUID, movement_id: UUID, db: Session=Depends(get_db), user: User=Depends(get_current_user)):
+    access(db, company_id, user)
+    movement = db.scalar(select(BankMovement).where(BankMovement.company_id == company_id, BankMovement.id == movement_id))
+    if not movement:
+        raise HTTPException(404, "گردش بانکی پیدا نشد.")
+    rows = finance.bank_candidates(db, company_id, movement)
+    result = []
+    for line_id, entry_number in rows:
+        line = db.scalar(select(JournalLine).where(JournalLine.company_id == company_id, JournalLine.id == line_id))
+        entry = db.scalar(select(JournalEntry).where(JournalEntry.company_id == company_id, JournalEntry.id == line.journal_entry_id))
+        account = db.scalar(select(Account).where(Account.company_id == company_id, Account.id == line.account_id))
+        result.append({"journal_line_id": str(line_id), "entry_number": entry_number,
+                       "entry_date": entry.entry_date, "description": entry.description,
+                       "account_name": account.name if account else "—", "debit": line.debit, "credit": line.credit})
+    return result
+
 @router.post("/banking/{movement_id}/match")
 def match_bank(company_id: UUID, movement_id: UUID, payload: BankMatchIn, db: Session=Depends(get_db), user: User=Depends(get_current_user)):
     access(db, company_id, user, True)
     def action():
-        movement=db.scalar(select(BankMovement).where(BankMovement.company_id==company_id,BankMovement.id==movement_id))
+        lock_company(db, company_id)
+        movement=db.scalar(select(BankMovement).where(BankMovement.company_id==company_id,BankMovement.id==movement_id).with_for_update())
         if not movement: raise FinanceError("گردش بانکی پیدا نشد.")
+        if movement.line_id:
+            raise FinanceError("این گردش قبلاً تطبیق داده شده است.")
         valid={x.id for x in finance.bank_candidates(db,company_id,movement)}
         if payload.journal_line_id not in valid: raise FinanceError("سند انتخابی با تاریخ، مبلغ یا حساب گردش مطابقت ندارد.")
         movement.line_id=payload.journal_line_id
         return {"id":str(movement.id),"matched":True}
     return run_finance(db,action)
+
+@router.get("/reports/summary")
+def financial_report(company_id: UUID, start: date | None=None, end: date | None=None,
+                     db: Session=Depends(get_db), user: User=Depends(get_current_user)):
+    access(db, company_id, user)
+    if start and end and end < start:
+        raise HTTPException(422, "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.")
+    balances = finance.report_balances(db, company_id, start, end)
+    by_id = {row.id: row for row in balances}
+    accounts = db.scalars(select(Account).where(Account.company_id == company_id).order_by(Account.code)).all()
+    result = []
+    totals = {"debit": 0, "credit": 0, "asset": 0, "liability": 0, "equity": 0, "revenue": 0, "expense": 0}
+    for account in accounts:
+        row = by_id.get(account.id)
+        debit = int(row.debit or 0) if row else 0
+        credit = int(row.credit or 0) if row else 0
+        net = debit - credit
+        totals["debit"] += debit; totals["credit"] += credit
+        totals[account.account_type] += (net if account.normal_balance == "debit" else -net)
+        result.append({"account_id": str(account.id), "code": account.code, "name": account.name,
+                       "account_type": account.account_type, "debit": debit, "credit": credit,
+                       "balance": net, "has_activity": bool(row)})
+    return {"start": start, "end": end, "accounts": result, "totals": totals,
+            "trial_balance_difference": totals["debit"] - totals["credit"],
+            "net_income": totals["revenue"] - totals["expense"]}
