@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth, chart, companies, ai, financial
+from app.api.routes import auth, chart, companies, ai, financial, reports
 from app.core.config import settings
 from app.web import routes as web
 from app.web.common import static_files
@@ -12,6 +12,7 @@ app.include_router(companies.router)
 app.include_router(chart.router)
 app.include_router(ai.router)
 app.include_router(financial.router)
+app.include_router(reports.router)
 app.mount("/static", static_files, name="static")
 
 

@@ -122,3 +122,8 @@ Configure `FASTAPI_INTERNAL_URL` for the Next.js rewrite when the backend is not
 ## Phase 3.1 — Complete Financial UI
 
 See [`docs/PHASE3_1_FINANCIAL_UI.md`](docs/PHASE3_1_FINANCIAL_UI.md) for the delivered finance workspace, added endpoints, test status, manual end-to-end scenario, and production gates.
+
+
+## Phase 4 — Reporting Center
+
+The authenticated reporting API and live Next.js Reporting Center are documented in [`docs/PHASE4_REPORTING_CENTER.md`](docs/PHASE4_REPORTING_CENTER.md). Reports include dashboard, trial balance, general ledger, profit and loss, balance sheet, cash movement and party ledger. The reporting API excludes all journal entries except `posted` entries.
