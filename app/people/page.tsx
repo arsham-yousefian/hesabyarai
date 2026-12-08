@@ -1,5 +1,1 @@
-import WorkspacePage from "@/components/WorkspacePage";
-
-export default function Page() {
-  return <WorkspacePage pageKey="people" />;
-}
+import { redirect } from "next/navigation";\nexport default function Page() { redirect("/finance?module=people"); }\n

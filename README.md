@@ -111,3 +111,10 @@ alembic upgrade head
 ```
 
 For the Next.js app, run FastAPI on port 8000 and Next.js on port 3000 during development. `FASTAPI_INTERNAL_URL` controls the Next.js API rewrite destination. In production, deploy behind HTTPS and set `ENVIRONMENT=production` and `AUTH_COOKIE_SECURE=true`. See `docs/PHASE2_AUTH_WORKSPACE.md` for endpoints, role boundaries and remaining production hardening.
+
+
+## Phase 3 — Financial API Integration
+
+The company-scoped financial API is available under `/api/v1/companies/{company_id}/finance`. It covers people, chart read access, journal drafts/posting, sales and purchase invoice lifecycle, invoice settlements, expenses/income, bank statement import and reconciliation. The consolidated Next.js entry point is `/finance`; the legacy financial page paths redirect to their matching module. See `docs/PHASE3_FINANCIAL_API.md` for the endpoint contract and known UI gaps.
+
+Configure `FASTAPI_INTERNAL_URL` for the Next.js rewrite when the backend is not running at `http://127.0.0.1:8000`.

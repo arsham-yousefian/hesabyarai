@@ -1,5 +1,1 @@
-import ReceivablesPage from "@/components/ReceivablesPage";
-
-export default function Page() {
-  return <ReceivablesPage />;
-}
+import { redirect } from "next/navigation";\nexport default function Page() { redirect("/finance?module=receivables"); }\n

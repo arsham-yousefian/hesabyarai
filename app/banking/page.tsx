@@ -1,5 +1,1 @@
-import FinanceWorkspace from "@/components/FinanceWorkspace";
-
-export default function Page() {
-  return <FinanceWorkspace page="banking" />;
-}
+import { redirect } from "next/navigation";\nexport default function Page() { redirect("/finance?module=banking"); }\n
