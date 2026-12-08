@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select %}
+{% block content %}
+  {% if finance.can_post %}
+    <form class="panel stack" method="post">
+      {{ token(csrf) }}<input type="hidden" name="key" value="{{ operation_key }}">
+      <h2>{{ "ثبت هزینه" if section == "expenses" else "ثبت درآمد" }}</h2>
+      <div class="fields">
+        {{ field("شرح", "title", required=true) }}{{ field("مبلغ به " ~ finance.unit, "amount", required=true, ltr=true) }}
+        {{ field("تاریخ میلادی", "date", today, type="date", required=true) }}{{ select("حساب نقد", "method", methods) }}
+      </div>
+      <div><button class="primary" {% if not methods %}disabled{% endif %}>ثبت قطعی و ایجاد سند</button></div>
+    </form>
+  {% endif %}
+  <section class="panel flush"><div class="table-wrap"><table>
+    <thead><tr><th>شماره سند</th><th>تاریخ</th><th>شرح</th><th>مبلغ به {{ finance.unit }}</th><th>جزئیات</th></tr></thead><tbody>
+    {% for entry in entries %}
+      <tr><td><bdi>{{ entry.entry_number }}</bdi></td><td><bdi>{{ entry.entry_date }}</bdi></td><td>{{ entry.description }}</td>
+        <td><bdi>{{ finance.money(entry.lines|sum(attribute='debit')) }}</bdi></td>
+        <td><a class="button" href="/accounting/{{ entry.id }}">سند</a></td></tr>
+    {% else %}<tr><td colspan="5">رکوردی ثبت نشده است.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+{% endblock %}

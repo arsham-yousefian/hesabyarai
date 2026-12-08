@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros.html" import token %}
+{% block content %}
+  {% if finance.can_post %}
+    <form method="post" class="panel stack">
+      {{ token(csrf) }}
+      <h2>ورود گردش بانک با CSV</h2>
+      <p class="muted">ستون‌ها تاریخ میلادی، مبلغ به {{ finance.unit }} و شناسهٔ گردش هستند. مبلغ مثبت ورود و مبلغ منفی خروج وجه است.</p>
+      <label>متن CSV<textarea dir="ltr" name="csv" rows="5" maxlength="25000" placeholder="date,amount,reference&#10;{{ today }},100000,TRX-001" required></textarea></label>
+      <div><button class="primary" name="action" value="import"{% if not can_import %} disabled{% endif %}>ورود گردش‌ها</button></div>
+    </form>
+  {% endif %}
+  <section class="panel flush"><div class="table-wrap"><table>
+    <thead><tr><th>شناسه</th><th>تاریخ</th><th>بانک</th><th>مبلغ به {{ finance.unit }}</th><th>تطبیق</th></tr></thead><tbody>
+    {% for row, name in rows %}
+      <tr>
+        <td><bdi>{{ row.reference }}</bdi></td><td><bdi>{{ row.booked_on }}</bdi></td><td>{{ name }}</td>
+        <td><bdi>{{ finance.money(row.amount) }}</bdi></td>
+        <td>
+        {% if row.line_id %}<span class="pill positive">تطبیق شد</span>
+        {% elif finance.can_post and candidates[row.id] %}
+          <form method="post" class="actions">
+            {{ token(csrf) }}<input type="hidden" name="movement" value="{{ row.id }}">
+            <select name="line" aria-label="سند مرتبط با {{ row.reference }}">
+              {% for item in candidates[row.id] %}<option value="{{ item.id }}">سند {{ item.entry_number }}</option>{% endfor %}
+            </select>
+            <button name="action" value="match">تأیید تطبیق</button>
+          </form>
+        {% else %}در انتظار تطبیق{% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="5">گردش بانکی وارد نشده است.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+{% endblock %}

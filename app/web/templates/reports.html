@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import cards as metrics, select %}
+{% block content %}
+  <div class="split">
+    <section class="panel stack">
+      <h2>{{ selected.name }}</h2>
+      <p class="muted">{{ selected.desc }}</p>
+      <form class="filters">
+        <input type="hidden" name="report" value="{{ selected.name }}">
+        {{ select("دورهٔ نمونه", "period", periods, period) }}<button>نمایش</button>
+      </form>
+      <p class="hint">مقادیر زیر نمونهٔ ثابت هستند.</p>
+      {{ metrics(cards) }}
+    </section>
+    <section class="panel stack">
+      <h2>گزارش‌ها</h2>
+      <div class="list">
+        {% for item in reports %}<a href="/reports?period={{ period }}&amp;report={{ item.name|urlencode }}" class="{{ 'selected' if item.name == selected.name }}"><strong>{{ item.name }}</strong><br><span class="muted">{{ item.desc }}</span></a>{% endfor %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

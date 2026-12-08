@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import token %}
+{% block content %}
+  <div class="split">
+    <section class="panel stack">
+      <div class="row-between">
+        <h2>گفت‌وگو با دستیار مالی</h2>
+        <span class="pill">AI · Local First</span>
+      </div>
+      <p class="muted">پرسش خود را فارسی بنویسید. دستیار از اطلاعات مالی شرکت و اسناد قطعی برای پاسخ استفاده می‌کند.</p>
+      <form method="post" class="stack">
+        {{ token(csrf) }}
+        <label>پیام شما<textarea name="prompt" required maxlength="1200" rows="4" placeholder="مثلاً سود خالص شرکت در اسناد قطعی چقدر است؟">{{ question }}</textarea></label>
+        <div><button class="primary">ارسال به دستیار</button></div>
+      </form>
+      {% if answer %}
+        <div class="panel stack" role="status">
+          <div class="row-between"><strong>پاسخ حساب‌یار</strong><small class="muted">
+            {% if ai_mode == "local-llm" %}پاسخ مدل محلی{% elif ai_mode == "configured-provider" %}پاسخ مدل متصل{% else %}پاسخ محاسباتی پشتیبان{% endif %}
+          </small></div>
+          <p class="message" style="white-space:pre-wrap">{{ answer }}</p>
+          {% if report %}<div><a class="button" href="/reports?report={{ report }}">مشاهده گزارش منبع</a></div>{% endif %}
+        </div>
+      {% endif %}
+      <p class="muted">نسخه اولیه: دستیار تحلیل و پاسخ‌گویی دارد؛ عملیات مالی را مستقیماً ثبت یا قطعی نمی‌کند.</p>
+    </section>
+    <section class="panel stack">
+      <h2>شروع سریع</h2>
+      {% for item in ("سود و زیان چقدر است؟", "مانده مطالبات و بدهی چقدر است؟", "مانده نقد و بانک چقدر است؟") %}
+        <a class="button" href="/assistant?prompt={{ item|urlencode }}">{{ item }}</a>
+      {% endfor %}
+      <hr>
+      <h3>وضعیت موتور هوش مصنوعی</h3>
+      <p class="muted">موتور پیش‌فرض Ollama است. پس از نصب Ollama و دریافت مدل، دستیار از مدل محلی استفاده می‌کند. در صورت خاموش بودن مدل، محاسبات مالی موجود همچنان پاسخ‌گو خواهند بود.</p>
+      <a class="button" href="/api/v1/ai/health" target="_blank" rel="noopener">بررسی اتصال هوش مصنوعی</a>
+      <a class="button" href="/docs" target="_blank" rel="noopener">مستندات API</a>
+    </section>
+  </div>
+{% endblock %}

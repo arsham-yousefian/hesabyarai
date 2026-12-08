@@ -1,0 +1,15 @@
+<section class="panel flush">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}<th>جزئیات</th></tr></thead>
+      <tbody>
+        {% for columns, link in rows %}
+          <tr>{% for value in columns %}<td><bdi>{{ value }}</bdi></td>{% endfor %}
+             <td>{% if link %}<a class="button" href="{{ link }}">مشاهده</a>{% else %}—{% endif %}</td></tr>
+        {% else %}
+          <tr><td colspan="{{ headers|length + 1 }}">هنوز داده‌ای برای نمایش وجود ندارد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

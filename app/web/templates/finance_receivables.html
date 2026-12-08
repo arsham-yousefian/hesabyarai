@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select, cards %}
+{% block content %}
+  {{ cards((("مانده فروش", finance.money(receivable), finance.unit), ("مانده خرید", finance.money(payable), finance.unit))) }}
+  {% if finance.can_post %}
+    <form class="panel stack" method="post">
+      {{ token(csrf) }}<input type="hidden" name="key" value="{{ operation_key }}">
+      <h2>ثبت دریافت یا پرداخت</h2>
+      <div class="fields">
+        <label>فاکتور قطعی<select name="invoice" required><option value="">انتخاب کنید</option>
+          {% for invoice, name, paid in invoices %}
+            <option value="{{ invoice.id }}">{{ "دریافت" if invoice.direction == "sale" else "پرداخت" }} · {{ invoice.number }} · {{ name }} · مانده {{ finance.money(invoice.amount-paid) }}</option>
+          {% endfor %}
+        </select></label>
+        {{ field("مبلغ به " ~ finance.unit, "amount", required=true, ltr=true) }}
+        {{ field("تاریخ میلادی", "date", today, type="date", required=true) }}
+        {{ select("حساب نقد", "method", methods) }}
+        {{ field("شناسه پرداخت", "reference", ltr=true) }}
+      </div>
+      <div><button class="primary"{% if not invoices or not methods %} disabled{% endif %}>ثبت قطعی دریافت یا پرداخت</button></div>
+    </form>
+  {% endif %}
+  <section class="panel flush"><div class="table-wrap"><table>
+    <thead><tr><th>نوع</th><th>فاکتور</th><th>تاریخ</th><th>مبلغ به {{ finance.unit }}</th><th>سند</th></tr></thead><tbody>
+    {% for payment, number, direction, journal_number in payments %}
+      <tr><td>{{ "دریافت" if direction == "sale" else "پرداخت" }}</td>
+        <td><a href="/{{ 'sales' if direction == 'sale' else 'purchases' }}/{{ payment.invoice_id }}"><bdi>{{ number }}</bdi></a></td>
+        <td><bdi>{{ payment.booked_on }}</bdi></td><td><bdi>{{ finance.money(payment.amount) }}</bdi></td>
+        <td><a class="button" href="/accounting/{{ payment.journal_id }}">{{ journal_number }}</a></td></tr>
+    {% else %}<tr><td colspan="5">دریافت یا پرداختی ثبت نشده است.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+{% endblock %}

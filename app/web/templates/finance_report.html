@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import field, select %}
+{% block content %}
+  <section class="panel stack">
+    <form class="filters">
+      {{ select("گزارش", "report", reports, view) }}
+      {{ field("از تاریخ میلادی", "from", request.query_params.get("from", ""), type="date") }}
+      {{ field("تا تاریخ میلادی", "to", request.query_params.get("to", ""), type="date") }}
+      {% if view == "ledger" %}
+        <label>حساب<select name="account"><option value="">همه حساب‌ها</option>
+          {% for account in accounts %}<option value="{{ account.id }}"{% if account.id|string == request.query_params.get("account") %} selected{% endif %}>{{ account.code }} · {{ account.name }}</option>{% endfor %}
+        </select></label>
+      {% endif %}
+      <button class="primary">نمایش گزارش</button>
+    </form>
+    <p class="muted">مبالغ به {{ finance.unit }} هستند. {% if view == "balance" %}ترازنامه تا پایان بازه است.{% elif view == "parties" %}مانده‌ها براساس آخرین تسویهٔ فاکتورهاست.{% else %}منبع محاسبه، اسناد قطعی دوره است.{% endif %}</p>
+  </section>
+  {% if totals %}
+    <div class="cards">
+      {% for label, amount in totals %}<div class="panel metric"><span>{{ label }}</span><strong><bdi>{{ finance.money(amount) }}</bdi></strong></div>{% endfor %}
+    </div>
+  {% endif %}
+  {% if headers %}{% include "finance_rows.html" %}{% endif %}
+{% endblock %}

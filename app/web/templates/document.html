@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select %}
+{% set journal = kind == "journal" %}
+{% set back = "/accounting" if journal else "/sales" %}
+{% set headings = {"account": "حساب", "debit": "بدهکار", "credit": "بستانکار", "title": "عنوان",
+    "description": "شرح ردیف", "qty": "تعداد", "unit": "واحد", "price": "قیمت", "discount": "تخفیف"} %}
+{% set totals_labels = {"debit":"جمع بدهکار", "credit":"جمع بستانکار", "difference":"اختلاف",
+   "subtotal":"جمع قبل از تخفیف", "discount":"تخفیف", "tax":"مالیات نمونه", "total":"مبلغ نهایی", "outstanding":"مانده دریافتنی"} %}
+{% set line_fields = ("account", "description", "debit", "credit") if journal else ("title", "description", "qty", "unit", "price", "discount", "account") %}
+{% block actions %}<a class="button" href="{{ back }}">بازگشت</a>{% endblock %}
+{% block content %}
+  {% if totals %}
+    <div class="cards">
+    {% for key, value in totals.items() %}
+      <div class="panel metric"><span>{{ totals_labels[key] }}</span><strong><bdi>{{ value|fa }}</bdi></strong><small>تومان</small></div>
+    {% endfor %}
+    </div>
+  {% endif %}
+  <form method="post" class="stack">
+    {{ token(csrf) }}
+    <section class="panel stack">
+      <h2>مشخصات {{ "سند" if journal else "فاکتور" }}</h2>
+      <div class="fields">
+        {% if journal %}
+          {{ select("نوع سند", "doc_type", (("سند عمومی", "سند عمومی"), ("سند دریافت", "سند دریافت"), ("سند پرداخت", "سند پرداخت"), ("سند اصلاحی", "سند اصلاحی")), values.doc_type) }}
+        {% else %}
+          <label>مشتری<select name="customer">
+            {% for customer in customers %}<option{% if customer.name == values.customer %} selected{% endif %}>{{ customer.name }}</option>{% endfor %}
+          </select></label>
+          {{ field("شماره فاکتور", "number", values.number, ltr=true) }}
+          {{ field("سررسید", "due", values.due) }}
+        {% endif %}
+        {{ field("تاریخ", "date", values.date) }}
+        {{ field("شماره مرجع", "reference", values.reference, ltr=true) }}
+      </div>
+      <label>شرح کلی<textarea name="description" rows="2" maxlength="400">{{ values.description }}</textarea></label>
+    </section>
+    <section class="panel flush">
+      <div class="toolbar section-pad"><h2>ردیف‌ها</h2><button name="action" value="add">افزودن ردیف</button></div>
+      <div class="table-wrap">
+        <table class="row-form">
+          <thead><tr>{% for key in line_fields %}<th>{{ headings[key] }}</th>{% endfor %}<th>عملیات</th></tr></thead>
+          <tbody>
+          {% for line in lines %}
+            <tr>
+              {% for key in line_fields %}
+                <td>
+                  {% if key == "account" %}
+                    <select name="line_account" aria-label="حساب ردیف {{ loop.index }}">
+                      <option value="">انتخاب حساب</option>
+                      {% for account in accounts %}<option value="{{ account.code }}"{% if account.code == line.account %} selected{% endif %}>{{ account.name }} · {{ account.code }}</option>{% endfor %}
+                    </select>
+                  {% else %}
+                    <input name="line_{{ key }}" value="{{ line[key] }}" maxlength="200" aria-label="{{ headings[key] }}"
+                           {% if key in ("debit", "credit", "price", "discount", "qty") %}inputmode="decimal" dir="ltr"{% endif %}>
+                  {% endif %}
+                </td>
+              {% endfor %}
+              <td><button name="action" value="remove:{{ loop.index0 }}"{% if lines|length <= (2 if journal else 1) %} disabled{% endif %}>حذف ردیف</button></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% if not journal %}
+      <section class="panel stack">
+        <h2>تخفیف، مالیات و دریافت</h2>
+        <div class="fields">
+          {{ field("تخفیف کلی", "discount_total", values.discount_total, ltr=true) }}
+          {{ field("نرخ مالیات نمونه (درصد)", "tax_rate", values.tax_rate, ltr=true) }}
+          {{ field("مبلغ دریافت‌شده", "paid", values.paid, ltr=true) }}
+          {{ field("روش دریافت", "payment_method", values.payment_method) }}
+          {{ field("حساب", "account", values.account) }}
+          {{ field("شناسه پرداخت", "payment_ref", values.payment_ref, ltr=true) }}
+        </div>
+        <div><button name="action" value="payment">محاسبهٔ دریافت</button></div>
+      </section>
+    {% endif %}
+    <div class="panel actions">
+      <button name="action" value="calculate">محاسبه</button>
+      <button name="action" value="draft">پیش‌نمایش پیش‌نویس</button>
+      <button name="action" value="sample">اعمال داده نمونه</button>
+      {% if journal %}<button name="action" value="reset">پاک‌سازی ردیف‌ها</button>{% else %}<button name="action" value="posting">پیشنهاد ثبت</button>{% endif %}
+      <button class="primary" name="action" value="submit">{{ "کنترل برای تأیید" if journal else "کنترل برای صدور" }}</button>
+    </div>
+  </form>
+  {% if show_posting %}
+    <section class="panel stack"><h2>پیشنهاد ثبت نمونه</h2><p>بدهکار: حساب دریافتنی؛ بستانکار: درآمد فروش و مالیات نمونه.</p></section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import token, field, select %}
+{% block content %}
+  {% if finance.can_write %}
+    <form class="panel stack" method="post">
+      {{ token(csrf) }}<input type="hidden" name="key" value="{{ operation_key }}">
+      <h2>طرف حساب جدید</h2>
+      <div class="fields">{{ field("نام", "name", required=true) }}{{ select("نوع", "kind", kinds.items()) }}{{ field("تلفن", "phone", ltr=true) }}</div>
+      <div><button class="primary">ذخیره طرف حساب</button></div>
+    </form>
+  {% endif %}
+  <section class="panel flush"><div class="table-wrap"><table>
+    <thead><tr><th>نام</th><th>نوع</th><th>تلفن</th></tr></thead><tbody>
+    {% for row in rows %}<tr><td>{{ row.name }}</td><td>{{ kinds[row.contact_type] }}</td><td><bdi>{{ row.phone or "—" }}</bdi></td></tr>
+    {% else %}<tr><td colspan="3">طرف حسابی ثبت نشده است.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+{% endblock %}

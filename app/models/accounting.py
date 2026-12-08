@@ -32,6 +32,22 @@ class Account(Base):
     children: Mapped[list["Account"]] = relationship(back_populates="parent")
     journal_lines: Mapped[list["JournalLine"]] = relationship(back_populates="account")
 
+class AccountDefault(Base):
+    __tablename__ = "account_defaults"
+    __table_args__ = (
+        ForeignKeyConstraint(["company_id"], ["companies.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(
+            ["company_id", "account_id"],
+            ["accounts.company_id", "accounts.id"],
+            name="fk_account_defaults_company_account",
+        ),
+        Index("ix_account_defaults_account", "company_id", "account_id"),
+    )
+    company_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+
+
 class FiscalPeriod(Base):
     __tablename__ = "fiscal_periods"
     __table_args__ = (
@@ -108,6 +124,7 @@ class JournalEntry(Base):
 class JournalLine(Base):
     __tablename__ = "journal_lines"
     __table_args__ = (
+        UniqueConstraint("company_id", "id", name="uq_journal_lines_company_id_id"),
         ForeignKeyConstraint(["company_id", "journal_entry_id"], ["journal_entries.company_id", "journal_entries.id"], ondelete="CASCADE"),
         ForeignKeyConstraint(["company_id", "account_id"], ["accounts.company_id", "accounts.id"]),
         ForeignKeyConstraint(["company_id", "contact_id"], ["contacts.company_id", "contacts.id"]),

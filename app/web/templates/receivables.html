@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import cards as metrics, token, field, select %}
+{% set label = {"overview": "نمای کلی", "receipt": "دریافت", "payment": "پرداخت", "ledger": "دفتر حساب مشتری"} %}
+{% block content %}
+  {{ metrics(cards) }}
+  <nav class="tabs" aria-label="انواع گردش مالی">
+    {% for key, name in label.items() %}<a class="button {{ 'selected' if tab == key }}" href="/receivables?tab={{ key }}">{{ name }}</a>{% endfor %}
+  </nav>
+  {% if tab in ("receipt", "payment") %}
+    <form method="post" class="panel stack">
+      {{ token(csrf) }}<input type="hidden" name="kind" value="{{ tab }}">
+      <h2>ثبت {{ label[tab] }} نمونه</h2>
+      <div class="fields">
+        <label>طرف حساب<select name="party">{% for name in (customers if tab == "receipt" else suppliers) %}<option>{{ name }}</option>{% endfor %}</select></label>
+        {{ field("تاریخ", "date", today) }}
+        {{ field("مبلغ به تومان", "amount", required=true, ltr=true) }}
+        {{ field("روش", "method", "واریز بانکی") }}
+        {{ field("حساب", "account", "بانک ملت") }}
+        {{ field("شماره پیگیری", "ref", ltr=true) }}
+        {% if tab == "receipt" %}
+          <label>فاکتور
+            <select name="invoice"><option value="">بدون تخصیص</option>
+            {% for invoice in invoices if invoice.total > invoice.paid %}
+              <option value="{{ invoice.id }}">{{ invoice.customer }} · {{ invoice.id }} · مانده {{ (invoice.total-invoice.paid)|fa }}</option>
+            {% endfor %}</select>
+          </label>
+        {% endif %}
+      </div>
+      <label>یادداشت<textarea name="note" maxlength="200"></textarea></label>
+      <div><button class="primary">ثبت نمونه</button></div>
+    </form>
+  {% endif %}
+  {% if tab in ("overview", "ledger") %}
+    <section class="panel flush">
+      <div class="section-pad stack">
+        <h2>{{ "دفتر حساب مشتری" if tab == "ledger" else "مانده فاکتورها" }}</h2>
+        {% if tab == "ledger" %}
+          <form class="filters"><input type="hidden" name="tab" value="ledger">
+            <label>مشتری<select name="customer">{% for name in customers %}<option{% if name == customer %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+            <button>نمایش</button>
+          </form>
+        {% endif %}
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>فاکتور</th><th>مشتری</th><th>سررسید</th><th>جمع</th><th>تسویه</th><th>مانده</th></tr></thead>
+        <tbody>
+          {% for invoice in invoices %}
+            <tr><td><bdi dir="ltr">{{ invoice.id }}</bdi></td><td>{{ invoice.customer }}</td><td><bdi>{{ invoice.due }}</bdi></td>
+              <td><bdi>{{ invoice.total|fa }}</bdi></td><td><bdi>{{ invoice.paid|fa }}</bdi></td><td><bdi>{{ (invoice.total-invoice.paid)|fa }}</bdi></td></tr>
+          {% else %}<tr><td colspan="6">فاکتوری پیدا نشد.</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+    </section>
+  {% endif %}
+  <section class="panel flush">
+    <h2 class="section-pad">گردش‌ها</h2>
+    <form class="filters section-pad" method="get">
+      <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="customer" value="{{ customer }}">
+      {{ field("جست‌وجوی گردش", "q", request.query_params.get("q", ""), type="search") }}
+      {{ select("وضعیت", "status", (("ثبت‌شده", "ثبت‌شده"), ("در انتظار", "در انتظار")), request.query_params.get("status"), "همه") }}
+      <button>فیلتر</button>
+    </form>
+    <div class="table-wrap">
+      <table><thead><tr><th>طرف حساب</th><th>گردش</th><th>تاریخ</th><th>مبلغ به تومان</th><th>وضعیت</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr><td>{{ row.party }}</td><td>{{ label[row.kind] }} · <bdi dir="ltr">{{ row.id }}</bdi></td><td><bdi>{{ row.date }}</bdi></td>
+          <td><bdi>{{ row.amount|fa }}</bdi></td><td>{{ row.status }}</td></tr>
+      {% else %}<tr><td colspan="5">گردشی پیدا نشد.</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </section>
+{% endblock %}
