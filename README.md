@@ -127,3 +127,9 @@ See [`docs/PHASE3_1_FINANCIAL_UI.md`](docs/PHASE3_1_FINANCIAL_UI.md) for the del
 ## Phase 4 — Reporting Center
 
 The authenticated reporting API and live Next.js Reporting Center are documented in [`docs/PHASE4_REPORTING_CENTER.md`](docs/PHASE4_REPORTING_CENTER.md). Reports include dashboard, trial balance, general ledger, profit and loss, balance sheet, cash movement and party ledger. The reporting API excludes all journal entries except `posted` entries.
+
+## Phase 5 — AI Workspace
+
+Phase 5 adds company-scoped AI conversations, persistent message history, live provider health, posted-ledger company context, allowlisted read-only Agent tools, and hash-bound operation proposal review. See `docs/PHASE5_AI_WORKSPACE.md` for endpoints and safety boundaries.
+
+Apply the new migration with `alembic upgrade head`. The proposal approval endpoint records owner/admin decisions against an immutable payload hash; it does not execute financial writes in this phase.
