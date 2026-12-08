@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, get_db
 from app.models.identity import Company, CompanyMember, Role, User
+from app.core.permissions import ROLE_PERMISSIONS
 from app.schemas.identity import CompanyCreate, CompanyRead, MembershipCreate, MembershipRead
 
 router = APIRouter(prefix="/api/v1", tags=["Companies and memberships"])
@@ -147,3 +148,41 @@ def list_company_members(
         .order_by(CompanyMember.id)
     ).unique().all()
     return [_membership_read(member) for member in members]
+
+
+@router.get("/companies/{company_id}/permissions")
+def get_my_permissions(company_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    membership = _membership_or_404(db, company_id, current_user.id)
+    role_name = membership.role.name if membership.role else None
+    permissions = sorted(ROLE_PERMISSIONS.get(role_name or "", set()))
+    return {"role": role_name, "permissions": permissions, "is_owner": role_name == "owner"}
+
+@router.patch("/companies/{company_id}/members/{member_id}")
+def update_company_member(company_id: uuid.UUID, member_id: uuid.UUID, payload: dict, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    actor = _membership_or_404(db, company_id, current_user.id)
+    actor_role = actor.role.name if actor.role else None
+    if actor_role not in {"owner", "admin"}:
+        raise HTTPException(403, "اجازه مدیریت اعضا را ندارید.")
+    target = db.scalar(select(CompanyMember).options(joinedload(CompanyMember.role)).where(CompanyMember.id == member_id, CompanyMember.company_id == company_id))
+    if target is None:
+        raise HTTPException(404, "عضو موردنظر پیدا نشد.")
+    target_role = target.role.name if target.role else None
+    if target_role == "owner":
+        raise HTTPException(403, "نقش مالک از این مسیر قابل تغییر یا تعلیق نیست.")
+    new_role = payload.get("role")
+    new_status = payload.get("status")
+    if new_role is not None:
+        if new_role not in {"admin", "accountant", "viewer"}:
+            raise HTTPException(422, "نقش معتبر نیست.")
+        if actor_role == "admin" and new_role == "admin":
+            raise HTTPException(403, "مدیر نمی‌تواند مدیر دیگری تعیین کند.")
+        role = db.scalar(select(Role).where(Role.company_id == company_id, Role.name == new_role))
+        if role is None:
+            role = Role(company_id=company_id, name=new_role); db.add(role); db.flush()
+        target.role = role
+    if new_status is not None:
+        if new_status not in {"active", "suspended"}:
+            raise HTTPException(422, "وضعیت عضویت معتبر نیست.")
+        target.status = new_status
+    db.commit()
+    return {"id": str(target.id), "role": target.role.name if target.role else None, "status": target.status}

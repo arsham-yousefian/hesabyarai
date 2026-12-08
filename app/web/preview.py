@@ -79,7 +79,7 @@ def try_demo(request: Request, _: Form, db: Db):
             set_private_cookie(response, request, COMPANY_COOKIE, str(company.id))
             return response
 
-    account = auth.register(
+    account_user, account_token = auth.create_registered_user(
         UserRegister(
             email=f"demo-{uuid4().hex}@example.test",
             full_name="کاربر آزمایشی حساب‌یار",
@@ -87,10 +87,10 @@ def try_demo(request: Request, _: Form, db: Db):
         ),
         db,
     )
-    company = companies.create_company(CompanyCreate(name="شرکت آزمایشی آبان"), db, db.get(User, account.user.id))
-    chart.seed_chart(company.id, db, account.user)
-    seed_activity(db, company.id, account.user.id)
+    company = companies.create_company(CompanyCreate(name="شرکت آزمایشی آبان"), db, account_user)
+    chart.seed_chart(company.id, db, account_user)
+    seed_activity(db, company.id, account_user.id)
     response = redirect("/dashboard")
-    set_private_cookie(response, request, AUTH_COOKIE, account.token.access_token, account.token.expires_in)
+    set_private_cookie(response, request, AUTH_COOKIE, account_token.access_token, account_token.expires_in)
     set_private_cookie(response, request, COMPANY_COOKIE, str(company.id))
     return response

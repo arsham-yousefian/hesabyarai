@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://hesabyar:hesabyar@localhost:5432/hesabyar"
     jwt_secret_key: str = "CHANGE-ME-IN-PRODUCTION-USE-A-LONG-RANDOM-SECRET"
     access_token_expire_minutes: int = 30
+    auth_cookie_name: str = "hesabyar_session"
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: str = "lax"
     # Local-first AI configuration. Cloud-compatible providers are opt-in.
     ai_provider: str = "ollama"
     ai_base_url: str = "http://127.0.0.1:11434"

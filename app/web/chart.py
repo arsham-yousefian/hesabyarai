@@ -133,9 +133,9 @@ def start_session(request: Request, form: Form, db: Db):
     try:
         if new_user:
             payload = UserRegister(full_name=form.get("full_name"), **fields)
-            token = auth.register(payload, db).token
+            _user, token = auth.create_registered_user(payload, db)
         else:
-            token = auth.login(LoginRequest(**fields), db)
+            _user, token = auth.authenticate_user(LoginRequest(**fields), db)
     except HTTPException as problem:
         return chart_page(request, db, view=form, error=problem.detail, status_code=problem.status_code)
     except ValidationError:

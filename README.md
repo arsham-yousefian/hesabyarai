@@ -98,3 +98,16 @@ python -m uvicorn app.main:app --reload
 The shared UI library is available under `components/ui` and can be previewed at `/design-system` after starting the Next.js app. The application now uses self-hosted Vazirmatn fonts, centralized design tokens, a responsive workspace shell, reusable form/table/card/modal primitives, semantic alerts and a toast notification provider.
 
 See `docs/DESIGN_SYSTEM.md` for tokens, component APIs and usage examples. The design-system showcase uses sample values only; it is not a production financial screen.
+
+
+## Authentication & Workspace (Phase 2)
+
+The Next.js workspace now includes `/login`, `/register`, `/companies`, `/settings/team` and `/settings/security`. Authentication uses an HttpOnly cookie backed by revocable database sessions; company selection is stored on the current session. Company membership is validated server-side and roles are centralized in `app/core/permissions.py`.
+
+Before running the updated application, apply the new migration:
+
+```bash
+alembic upgrade head
+```
+
+For the Next.js app, run FastAPI on port 8000 and Next.js on port 3000 during development. `FASTAPI_INTERNAL_URL` controls the Next.js API rewrite destination. In production, deploy behind HTTPS and set `ENVIRONMENT=production` and `AUTH_COOKIE_SECURE=true`. See `docs/PHASE2_AUTH_WORKSPACE.md` for endpoints, role boundaries and remaining production hardening.

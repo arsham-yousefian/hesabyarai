@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 from uuid import UUID
 
 import jwt
@@ -21,19 +22,24 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(user_id: UUID, session_id: str | None = None) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
         "type": "access",
+        "jti": session_id or str(uuid4()),
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> UUID:
+def decode_access_claims(token: str) -> dict:
     payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[ALGORITHM])
     if payload.get("type") != "access":
         raise jwt.InvalidTokenError("Invalid token type")
-    return UUID(payload["sub"])
+    return payload
+
+def decode_access_token(token: str) -> UUID:
+    """Backward-compatible subject decoder for existing integrations."""
+    return UUID(decode_access_claims(token)["sub"])

@@ -33,7 +33,7 @@ SIDEBAR = (
     )),
 )
 FA_DIGITS = str.maketrans("0123456789,.", "۰۱۲۳۴۵۶۷۸۹٬٫")
-AUTH_COOKIE = "hesabyar_web_session"
+AUTH_COOKIE = "hesabyar_session"
 CSRF_COOKIE = "hesabyar_form_token"
 COMPANY_COOKIE = "hesabyar_active_company"
 
@@ -75,7 +75,7 @@ def current_user(request, db):
     if token is None:
         return None
     try:
-        return get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), db)
+        return get_current_user(request, HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), db)
     except HTTPException as error:
         if error.status_code != 401:
             raise
