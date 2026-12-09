@@ -7,9 +7,12 @@ from pydantic import BaseModel, Field, model_validator
 class JournalLineIn(BaseModel):
     account_id: UUID
     contact_id: UUID | None = None
+    project_id: UUID | None = None
+    cost_center_id: UUID | None = None
+    contract_id: UUID | None = None
     description: str | None = None
-    debit: int = Field(ge=0, le=9_000_000_000_000_000)
-    credit: int = Field(ge=0, le=9_000_000_000_000_000)
+    debit: int = Field(strict=True, ge=0, le=9_000_000_000_000_000)
+    credit: int = Field(strict=True, ge=0, le=9_000_000_000_000_000)
 
 
 class JournalIn(BaseModel):

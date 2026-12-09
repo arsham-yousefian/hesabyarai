@@ -1,0 +1,63 @@
+# The DB host in DATABASE_URL must be db. Database passwords must match.
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hesabyar
+      POSTGRES_USER: hesabyar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password in .env.production}
+    networks: [backend]
+    volumes:
+      - production_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hesabyar", "-d", "hesabyar"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      ENVIRONMENT: production
+      FORWARDED_ALLOW_IPS: 172.30.84.2
+    networks: [backend, web]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the HTTPS site origin}
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      web:
+        ipv4_address: 172.30.84.2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  production_pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend:
+    internal: true
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.84.0/24

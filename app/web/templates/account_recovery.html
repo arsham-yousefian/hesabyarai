@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>بازیابی رمز | حساب‌یار</title>
+  <link rel="stylesheet" href="/static/workspace.css?v=3">
+  <link rel="stylesheet" href="/static/brand.css?v=navy-emerald-3">
+</head>
+<body>
+  <main class="panel narrow stack recovery-panel">
+    <h1>{{ "بازیابی رمز عبور" if mode == "forgot" else "تعیین رمز جدید" }}</h1>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% if notice %}<p class="notice success" role="status">{{ notice }}</p>{% endif %}
+    {% if mode == 'forgot' and mail_enabled and not notice %}
+      <p class="muted">پیوند بازیابی به ایمیل حساب ارسال می‌شود.</p>
+      <form method="post" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>ایمیل حساب<input name="email" type="email" dir="ltr" autocomplete="email" required maxlength="320"></label>
+        <button class="primary">ارسال پیوند بازیابی</button>
+      </form>
+    {% elif mode == 'forgot' and not mail_enabled %}
+      <p>ارسال ایمیل در این نصب غیرفعال است. برای بازیابی با مدیر سامانه تماس بگیرید.</p>
+      {% if support_email %}<a href="mailto:{{ support_email }}">{{ support_email }}</a>{% endif %}
+    {% elif mode == 'reset' and reset_token %}
+      <form method="post" action="/reset-password" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="token" value="{{ reset_token }}">
+        <label>رمز تازه<input name="password" type="password" dir="ltr" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <label>تکرار رمز تازه<input name="confirm" type="password" dir="ltr" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <button class="primary">ذخیره رمز و خروج از نشست‌ها</button>
+      </form>
+    {% elif mode == 'reset' %}
+      <a href="/forgot-password">درخواست پیوند جدید</a>
+    {% endif %}
+    <a href="/login">بازگشت به ورود</a>
+  </main>
+  {% include 'developer_credit.html' %}
+</body>
+</html>

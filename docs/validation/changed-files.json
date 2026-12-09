@@ -1,0 +1,318 @@
+[
+  {
+    "path": "pyproject.toml",
+    "change": "modified"
+  },
+  {
+    "path": "Start-Local.ps1",
+    "change": "modified"
+  },
+  {
+    "path": "middleware.ts",
+    "change": "modified"
+  },
+  {
+    "path": "Start-Presentation.ps1",
+    "change": "added"
+  },
+  {
+    "path": "package-lock.json",
+    "change": "modified"
+  },
+  {
+    "path": "README.md",
+    "change": "modified"
+  },
+  {
+    "path": "Start-Presentation.cmd",
+    "change": "added"
+  },
+  {
+    "path": "Backup-Database.cmd",
+    "change": "added"
+  },
+  {
+    "path": "package.json",
+    "change": "modified"
+  },
+  {
+    "path": "next.config.ts",
+    "change": "modified"
+  },
+  {
+    "path": "START-HERE-FA.html",
+    "change": "added"
+  },
+  {
+    "path": ".gitignore",
+    "change": "modified"
+  },
+  {
+    "path": "tests/test_phase12.py",
+    "change": "added"
+  },
+  {
+    "path": "tests/conftest.py",
+    "change": "modified"
+  },
+  {
+    "path": "docs/PHASE12_LEDGER_030_FA.md",
+    "change": "added"
+  },
+  {
+    "path": "docs/VALIDATION_030_FA.md",
+    "change": "added"
+  },
+  {
+    "path": "docs/RUN_WINDOWS_FA.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/LEGACY_README_021.md",
+    "change": "added"
+  },
+  {
+    "path": "lib/finance-api.ts",
+    "change": "modified"
+  },
+  {
+    "path": "lib/mutation-key.ts",
+    "change": "added"
+  },
+  {
+    "path": "app/maintenance.py",
+    "change": "added"
+  },
+  {
+    "path": "app/main.py",
+    "change": "modified"
+  },
+  {
+    "path": "docs/validation/browser-checks.json",
+    "change": "added"
+  },
+  {
+    "path": "docs/validation/upgrade-check.json",
+    "change": "added"
+  },
+  {
+    "path": "docs/validation/next-session-check.json",
+    "change": "added"
+  },
+  {
+    "path": "docs/validation/test-summary.json",
+    "change": "added"
+  },
+  {
+    "path": "migrations/versions/0007_ledger_control.py",
+    "change": "added"
+  },
+  {
+    "path": "app/finance/page.tsx",
+    "change": "modified"
+  },
+  {
+    "path": "app/services/audit.py",
+    "change": "added"
+  },
+  {
+    "path": "app/services/accounting.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/services/ai_workspace.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/services/finance.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/services/ledger.py",
+    "change": "added"
+  },
+  {
+    "path": "app/api/idempotency.py",
+    "change": "added"
+  },
+  {
+    "path": "app/api/deps.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/schemas/financial.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/schemas/chart.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/finance_operations.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/routes.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/finance_documents.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/finance_reports.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/ledger_control.py",
+    "change": "added"
+  },
+  {
+    "path": "app/web/preview.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/finance_context.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/common.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/auth_pages.py",
+    "change": "added"
+  },
+  {
+    "path": "app/web/chart.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/dashboard_panels.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/models/accounting.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/models/identity.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/models/ledger_control.py",
+    "change": "added"
+  },
+  {
+    "path": "app/models/__init__.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/api/routes/auth.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/api/routes/financial.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/api/routes/reports.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/api/routes/ledger.py",
+    "change": "added"
+  },
+  {
+    "path": "app/api/routes/chart.py",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/static/workspace.js",
+    "change": "added"
+  },
+  {
+    "path": "app/web/static/presentation.css",
+    "change": "added"
+  },
+  {
+    "path": "app/web/static/icons.svg",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/reports.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/macros.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/base.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_settings.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_cash.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_document.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/assistant.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/receivables.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/auth.html",
+    "change": "added"
+  },
+  {
+    "path": "app/web/templates/document.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_report.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/chart.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_assistant.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/dashboard.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_receivables.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/ledger_control.html",
+    "change": "added"
+  },
+  {
+    "path": "app/web/templates/workspace.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_people.html",
+    "change": "modified"
+  },
+  {
+    "path": "app/web/templates/finance_bank.html",
+    "change": "modified"
+  }
+]

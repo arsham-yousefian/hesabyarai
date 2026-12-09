@@ -1,17 +1,7 @@
-{% extends "base.html" %}
-{% from "macros.html" import token, field, select %}
+{% extends 'base.html' %}
+{% from 'macros.html' import token,field,select with context %}
 {% block content %}
-  {% if finance.can_write %}
-    <form class="panel stack" method="post">
-      {{ token(csrf) }}<input type="hidden" name="key" value="{{ operation_key }}">
-      <h2>طرف حساب جدید</h2>
-      <div class="fields">{{ field("نام", "name", required=true) }}{{ select("نوع", "kind", kinds.items()) }}{{ field("تلفن", "phone", ltr=true) }}</div>
-      <div><button class="primary">ذخیره طرف حساب</button></div>
-    </form>
-  {% endif %}
-  <section class="panel flush"><div class="table-wrap"><table>
-    <thead><tr><th>نام</th><th>نوع</th><th>تلفن</th></tr></thead><tbody>
-    {% for row in rows %}<tr><td>{{ row.name }}</td><td>{{ kinds[row.contact_type] }}</td><td><bdi>{{ row.phone or "—" }}</bdi></td></tr>
-    {% else %}<tr><td colspan="3">طرف حسابی ثبت نشده است.</td></tr>{% endfor %}
-    </tbody></table></div></section>
+{% if finance.can_write %}<form class="panel stack" method="post">{{ token(csrf) }}<input type="hidden" name="key" value="{{ target.id if target else operation_key }}"><input type="hidden" name="action" value="{{ 'update' if target else 'create' }}"><div class="toolbar"><h2>{{ 'ویرایش طرف حساب' if target else 'طرف حساب جدید' }}</h2>{% if target %}<a class="button" href="/people">انصراف از ویرایش</a>{% endif %}</div>
+<div class="fields">{{ field('نام','name',target.name if target else '',required=true) }}{{ select('نوع','kind',kinds.items(),target.contact_type if target else 'customer') }}{{ field('تلفن','phone',target.phone if target else '',maximum=30,ltr=true) }}{{ field('شناسه ملی / کد ملی','national_id',target.national_id if target else '',maximum=20,ltr=true) }}{{ field('ایمیل','email',target.email if target else '',type='email',maximum=320,ltr=true) }}</div><label>نشانی<textarea name="address" maxlength="1000" rows="2">{{ target.address or '' if target else '' }}</textarea></label><label class="inline"><input type="checkbox" name="is_active" value="1"{% if not target or target.is_active %} checked{% endif %}> طرف حساب فعال است</label><div><button class="primary">{{ 'ذخیره تغییرات' if target else 'ذخیره طرف حساب' }}</button></div><p class="help">غیرفعال‌سازی، ارتباط اسناد گذشته را حذف نمی‌کند و انتخاب در ثبت‌های جدید را متوقف می‌کند.</p></form>{% endif %}
+<section class="panel flush"><div class="table-wrap"><table><thead><tr><th>نام</th><th>نوع</th><th>تلفن</th><th>شناسه ملی</th><th>وضعیت</th><th></th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ kinds[r.contact_type] }}</td><td><bdi>{{ r.phone or '—' }}</bdi></td><td><bdi>{{ r.national_id or '—' }}</bdi></td><td><span class="pill">{{ 'فعال' if r.is_active else 'غیرفعال' }}</span></td><td>{% if finance.can_write %}<a class="text-link" href="/people?edit={{ r.id }}">ویرایش</a>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="empty-state">طرف حسابی ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}

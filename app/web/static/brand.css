@@ -1,0 +1,64 @@
+/* Hesabyar AI official palette. Shared with the Next.js/Tailwind workspace. */
+:root{
+ --navy:#101C35;--navy-deep:#263957;--emerald:#16B887;--gold:#F0B45A;
+ --success:#16A36A;--warning:#E9A23B;--error:#E45D65;--info:#3B82F6;
+ --bg:#F5F7FA;--page:#F5F7FA;--surface:#FFFFFF;--surface-muted:#F5F7FA;
+ --ink:#101C35;--muted:#65738A;--muted-strong:#43536D;--line:#E3E8F0;--border:#E3E8F0;--border-subtle:#EDF0F5;
+ --green:#107E60;--hover:#129A72;--soft:#EDF9F5;--brand:#101C35;--brand-strong:#263957;--brand-accent:#16B887;
+ --status-green:#16B887;--status-peach:#F0B45A;--status-violet:#263957;--status-neutral:#DCE3EF;
+}
+body{background:var(--bg);color:var(--ink);padding-bottom:58px}
+.auth-body{padding-bottom:0;background:var(--bg)}
+.sidebar{background:linear-gradient(180deg,var(--navy-deep),var(--navy));color:#E3EAF5;border-color:#ffffff12}
+.sidebar .brand strong{color:#FFFFFF}.brand-mark{background:var(--emerald);color:var(--navy)}
+.sidebar .brand small,.sidebar .nav-group{color:#A9B8D1}.sidebar .company-card{background:#ffffff08;border-color:#ffffff1a;color:#FFFFFF}
+.sidebar .company-mark{background:#16b88716;color:#75DFC0}.sidebar .company-copy small{color:#B6C5DC}
+.sidebar nav a{color:#D1DAEA}.sidebar nav a:hover{color:#FFFFFF;background:#ffffff0b}
+.sidebar nav a[aria-current=page]{color:#FFFFFF;background:#16b88718;border-color:#16b88740;box-shadow:inset -3px 0 var(--emerald)}
+.sidebar nav a[aria-current=page]::after{background:var(--emerald)}
+.primary,button.auth-submit{background:var(--emerald);border-color:var(--emerald);color:var(--navy);font-weight:780;box-shadow:0 5px 16px #16b8871c}
+.primary:hover{background:#3AC99F;border-color:#3AC99F;color:var(--navy)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--info)}
+::selection{background:#AAE5D2;color:var(--navy)}
+.topbar{background:#ffffffed;border-color:var(--line)}.avatar{background:#EDF9F5;color:var(--navy-deep)}
+.metric-icon.tone-green,.tone-green{background:#EDF9F5;color:#107E60}.tone-blue{background:#EFF5FF;color:var(--info)}
+.tone-peach{background:#FFF8EC;color:#8B5D12}.tone-violet{background:#EDF0F7;color:var(--navy-deep)}
+.dashboard-metric:after{background:var(--emerald)}.metric strong,.dashboard-metric>strong{color:var(--navy)}
+.plot-income{stroke:var(--emerald)}.plot-expense{stroke:var(--navy-deep)}
+.income-dot{fill:var(--emerald)}.expense-dot{fill:var(--navy-deep)}
+.legend .in:before{background:var(--emerald)}.legend .out:before{background:var(--navy-deep)}
+.notice.success{background:#EDF9F2;border-color:#16a36a40;color:#107549}.notice.error{background:#FFF2F3;border-color:var(--error);color:#9D2933}
+.notice.demo{background:#FFF8EC;border-color:#f0b45a50;color:#714B10}.pill.closed{background:#EDF0F7;color:var(--navy-deep)}
+.control-intro{background:linear-gradient(115deg,var(--navy),var(--navy-deep))}.control-intro .eyebrow{color:#70D8B8}
+.control-seal>.icon{color:var(--gold)}.control-tabs .selected{color:#107E60;background:#EDF9F5}
+.workflow-steps .done{background:#EDF9F5;color:#107E60}.eyebrow,.text-link{color:#107E60}
+.auth-story{background:radial-gradient(ellipse at 5% 90%,#16b88724,transparent 58%),linear-gradient(145deg,var(--navy),var(--navy-deep))}
+.auth-kicker{color:#70D8B8}.version-tag{color:var(--gold);border-color:#f0b45a50}.auth-form-icon{background:#EDF9F5;color:#107E60;border-color:#AAE5D2}
+.auth-form-side{padding-bottom:58px}.auth-preview{border-color:#ffffff24}.mini-bars i{background:linear-gradient(var(--emerald),#16b88735)}
+.mini-bars i:nth-child(2n){background:linear-gradient(#91A7CA,#26395790)}.preview-dot{color:#70D8B8}.preview-dot:before{background:var(--emerald)}
+.auth-demo{background:#EDF9F5;border-color:#AAE5D2}.auth-switch>a{color:#107E60}.auth-story-footer{color:#B7C7E0;font-size:12px;direction:ltr;text-align:right}
+.developer-credit{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;gap:6px;direction:ltr;width:max-content;padding:4px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--navy);font:10px/1.35 Vazirmatn,Tahoma,sans-serif;pointer-events:none}
+.developer-logo img{display:block;width:23px;height:17px;object-fit:contain}
+.developer-copy{display:grid;text-align:left}.developer-copy strong{font-size:10px;font-weight:800}.developer-copy>span{font-size:9px;color:var(--muted-strong);text-align:right}
+[data-brand-nav]{background:linear-gradient(180deg,#263957,#101C35)!important;color:#FFFFFF;border-color:#ffffff15!important}
+[data-brand-nav] nav a{color:#D1DAEA}[data-brand-nav] nav a:hover{background:#ffffff10;color:#FFFFFF}
+[data-brand-nav] nav a.bg-brand-50{background:#16b88720;color:#FFFFFF;box-shadow:inset -3px 0 #16B887}
+[data-brand-nav] .text-ink,[data-brand-nav] .text-brand-900{color:#FFFFFF}[data-brand-nav] .text-muted,[data-brand-nav] .text-muted-strong{color:#B6C5DC}
+[data-brand-nav] .bg-surface-muted{background:#ffffff0b}[data-brand-nav] .border-border{border-color:#ffffff20}
+[data-brand-nav] .bg-brand-50{background:#16b88715}[data-brand-nav] .text-brand-800,[data-brand-nav] .text-brand-700{color:#9CE6D1}
+[data-brand-nav] .border-border-subtle{border-color:#ffffff12}
+button.bg-brand-700,button.bg-brand-800,a.bg-brand-800{background:#16B887;color:#101C35}
+@media(max-width:700px){.auth-form-side{padding-bottom:58px}.auth-story-footer{font-size:10px}}
+@media print{.developer-credit{display:none}body{padding-bottom:0}}
+
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.recovery-panel{margin:clamp(20px,7vw,85px) auto;width:min(92%,460px)}
+.import-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.import-summary div{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--page)}
+.import-summary dd{margin:4px 0 0;font-weight:700}
+.setup-step{padding:10px 0;border-bottom:1px solid var(--line)}
+.journal-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px}
+.journal-totals{display:flex;flex-wrap:wrap;gap:16px;padding:12px;font-variant-numeric:tabular-nums}
+.journal-totals[data-unbalanced="true"] span:last-child{color:#9D2933}
+.journal-form td select{min-width:120px}
+[hidden]{display:none!important}

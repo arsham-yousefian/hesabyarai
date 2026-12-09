@@ -1,0 +1,8 @@
+{
+  "upgrade": "0006_ai_workspace → 0007_ledger_control",
+  "posted_financial_rows_unchanged": true,
+  "contact_references_preserved": true,
+  "second_bank_classified": true,
+  "binary_backup_restored_into_separate_database": true,
+  "sha256_before_after": "47b4feb5e5bce22c2faff34b1c1407229fe1396d14ba1600eb84e24d46b38ad2"
+}

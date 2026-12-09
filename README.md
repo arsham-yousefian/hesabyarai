@@ -1,135 +1,102 @@
-# حساب‌یار AI | نسخهٔ تست دستی
+# حساب‌یار AI — نسخهٔ ۰٫۵٫۱
 
-این نسخه با Python و FastAPI اجرا می‌شود. در شرکت آزمایشی، کدینگ، اسناد، فاکتورها، دریافت و پرداخت، گردش‌های واردشدهٔ بانک و گزارش‌ها داده‌های مشترک PostgreSQL را می‌خوانند. داده‌های اولیهٔ شرکت آزمایشی ساختگی‌اند و در همان پایگاه آزمایشی ذخیره می‌شوند.
+[راهنمای مرحله‌های ۳ و ۴](docs/PHASE34_RELEASE_FA.md) · [Phase 5.1](docs/PHASE5.1_AGENT_EXECUTION_SECURITY.md) · [استقرار، پشتیبان و بازیابی](docs/DEPLOYMENT_FA.md)
 
-## راه‌اندازی ویندوز
+هویت بصری رسمی سرمه‌ای و زمردی، نشان TechnoTek و نمایش فارسی راست‌به‌چپ روی رابط پایتون و Next.js اعمال شده است. اصلاحیه‌های ورود دمو و پردازش مبالغ دستیار نیز در این بسته قرار دارند. [جزئیات طراحی و بررسی‌ها](docs/BRAND_NAVY_EMERALD_FA.md).
 
-از پوشه‌ای که `pyproject.toml` در آن است، دستورهای PowerShell را اجرا کنید. PostgreSQL با Docker یا نصب محلی قابل راه‌اندازی است.
+مرحلهٔ ۱ (اصلاح ایرادهای تأییدشده) و مرحلهٔ ۲ (هستهٔ حسابداری) از برنامهٔ بازبینی محصول، همراه با ظاهر تازه برای ارائه.
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
-Copy-Item .env.example .env
-docker compose up -d db
-alembic upgrade head
-python -m uvicorn app.main:app --reload
+سامانه با Python / FastAPI و PostgreSQL اجرا می‌شود. Ollama همچنان موتور پیش‌فرض هوش مصنوعی است. فروش، خرید، دریافت و پرداخت، بانک، گزارش‌ها و گفتگوهای قبلی حفظ شده‌اند.
+
+## اجرای ساده در ویندوز
+
+1. ZIP را در یک پوشهٔ جدید استخراج کنید. اگر نسخهٔ قبلی دارید، فایل `.env` آن را در پوشهٔ جدید کپی کنید؛ `.venv` را کپی نکنید.
+2. سرور قبلی را با `Ctrl+C` متوقف کنید. Docker Desktop و Ollama را باز نگه دارید.
+3. برای کار معمولی، `Start-Local.cmd` را اجرا کنید. برای ارائه و دمو، `Start-Presentation.cmd` را اجرا کنید.
+4. پس از پیام `Application startup complete`، [صفحهٔ ورود](http://127.0.0.1:8000/login) را باز کنید. پنجرهٔ اجرا باید باز بماند.
+
+در حالت ارائه، دکمهٔ «ورود به دموی تعاملی» یک شرکت مستقل با داده‌های ساختگی می‌سازد. دمو از همان محاسبات واقعی دفتر استفاده می‌کند و با برچسب مشخص نمایش داده می‌شود.
+
+پیش از ارتقای یک دیتابیس قدیمی، اجراکننده پشتیبان باینری می‌گیرد. شکست پشتیبان‌گیری، مهاجرت را متوقف می‌کند. دیتابیس خارجی به ابزار `pg_dump` سازگار روی PATH نیاز دارد. فایل‌های پشتیبان در پوشهٔ `backups` قرار می‌گیرند؛ این پوشه را جدا از پروژه نگه‌داری کنید.
+
+[راهنمای اجرای ویندوز و ارتقا](docs/RUN_WINDOWS_FA.md) · [راهنمای کامل مرحله‌های ۱ و ۲](docs/PHASE12_LEDGER_030_FA.md) · [گزارش اعتبارسنجی](docs/VALIDATION_030_FA.md)
+
+## امکانات این نسخه
+
+- فرم‌های متصل به شرکت زمان بازشدن؛ توقف ثبت فرم قدیمی بعد از تغییر شرکت در تب دیگر.
+- واحد یکسان پول در رابط پایتون و API: برای شرکت IRR تمام مبالغ به **ریال** هستند. اعداد ذخیره‌شدهٔ قبلی تبدیل نشده‌اند؛ برچسب و ورود رابط قبلی اصلاح شده است.
+- حساب کل، معین و تفصیلی؛ حساب‌های پیش‌فرض؛ اشخاص مستقل از کدینگ؛ پروژه، مرکز هزینه و قرارداد روی ردیف سند.
+- کارتابل سند: پیش‌نویس، ارسال، تأیید یا برگشت، اصلاح و ثبت قطعی؛ کنترل نسخه هنگام تغییر سند.
+- ثبت قطعی توسط مالک یا مدیر؛ حسابدار پیش‌نویس می‌سازد و ارسال می‌کند. مدیر نمی‌تواند سند دستی ایجادشده یا آخرین‌بار ویرایش‌شده به دست خودش را تأیید کند. ثبت مستقیم مالک با رویداد جداگانه قابل پیگیری است.
+- اصلاح سند دستی قطعی با سند معکوس؛ اصل سند و ردیف‌های آن تغییر نمی‌کنند. برگشت عمومی برای سند عملیاتی فاکتور و تسویه مجاز نیست، زیرا باید ارتباط زیرسیستم هم اصلاح شود.
+- افتتاحیهٔ اولیه، قفل تاریخ، بستن حساب‌های موقت، بازگشایی با سند معکوس اختتامیه و انتقال ماندهٔ سال بعد.
+- دفتر پیوسته: انتقال سال یک تصویر افتتاحیهٔ کنترل‌شده می‌سازد؛ مانده‌ها دوباره در دفتر ثبت نمی‌شوند.
+- دفتر تفصیلی با فیلتر شخص، پروژه، قرارداد، مرکز هزینه و حساب؛ ماندهٔ ابتدای بازه و خروجی CSV.
+- ردپای تغییرات با کاربر، زمان، قبل و بعد؛ حفاظت پایگاه داده از تغییر اسناد قطعی و تاریخچه.
+- ماندهٔ تاریخی فاکتورها، جمع همه حساب‌های نقد و بانک طبقه‌بندی‌شده، حذف انتقال داخلی از گردش خالص نقد در سطح سند.
+- محافظت درخواست‌های مالی در برابر تکرار و بررسی واقعی اعتبار نشست در مسیر Next.js.
+
+## مسیرهای اصلی
+
+| بخش | مسیر |
+| --- | --- |
+| ورود و ثبت‌نام | `/login` و `/register` |
+| داشبورد واقعی | `/dashboard` |
+| کدینگ و انتخاب شرکت | `/accounting/chart` |
+| اسناد و فرم ثبت | `/accounting` و `/accounting/new` |
+| کارتابل، دوره‌ها، ابعاد، دفتر تفصیلی و تاریخچه | `/ledger-control` |
+| اشخاص | `/people` |
+| گزارش‌ها | `/reports` |
+| دستیار مالی | `/assistant` |
+| وضعیت Ollama | `/api/v1/ai/health` |
+| مستندات API | `/docs` |
+
+## Ollama
+
+نصب قبلی `qwen2.5:3b` کافی است؛ نیاز به دانلود دوباره نیست. در `.env`:
+
+```ini
+AI_ENABLED=true
+AI_PROVIDER=ollama
+AI_BASE_URL=http://127.0.0.1:11434
+AI_MODEL=qwen2.5:3b
 ```
 
-برای ارتقای یک نصب موجود، تنظیمات `.env` و پایگاه داده‌اش را نگه دارید و `alembic upgrade head` را روی همان پایگاه اجرا کنید. از پایگاه جداگانه برای تست دستی و تست خودکار استفاده کنید.
+Ollama باید اجرا باشد. نصب تازهٔ مدل فقط در صورت نبودن آن با `ollama pull qwen2.5:3b` انجام می‌شود. استفادهٔ محلی به کلید API یا اشتراک ابری نیاز ندارد. در نبود مدل، پاسخ محاسباتی با برچسب جداگانه ارائه می‌شود. دستیار اجازهٔ تغییر مستقیم دفتر ندارد؛ تأیید پیشنهاد AI به‌تنهایی سند مالی ایجاد نمی‌کند.
 
-### macOS و Linux
+## توسعه و آزمون
+
+برای Linux/macOS یک محیط Python بسازید، `python -m pip install -e '.[dev]'` را اجرا کنید، تنظیمات را از `.env.example` بردارید و PostgreSQL را راه‌اندازی کنید. برای ارتقای دیتابیس موجود ابتدا پشتیبان بگیرید:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-cp .env.example .env
-docker compose up -d db
-alembic upgrade head
-python -m uvicorn app.main:app --reload
+python -m app.maintenance preflight
+python -m alembic upgrade head
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-[داشبورد](http://127.0.0.1:8000/dashboard)، [کدینگ حساب‌ها](http://127.0.0.1:8000/accounting/chart) و [API موجود](http://127.0.0.1:8000/docs) از یک سرور ارائه می‌شوند. ورود یک‌کلیکی شرکت ساختگی از روی `DEMO_MODE` در `.env` فعال می‌شود. مبلغ‌ها برای شرکت ریالی در فرم‌ها به تومان و در دفتر به ریال ذخیره می‌شوند. تاریخ فرم‌ها میلادی است.
+آزمون‌ها فقط روی دیتابیس موقت اجرا شوند؛ `DATABASE_URL` و `TEST_DATABASE_URL` باید به همان دیتابیس موقت اشاره کنند:
 
-## سناریوی تست دستی
-
-1. در داشبورد روی **ورود به شرکت آزمایشی** بزنید. شرکت نمونه با کدینگ پایه، دورهٔ مالی باز، یک مشتری، یک تأمین‌کننده و چند سند قطعی آماده است.
-2. در **فروش و فاکتورها** فاکتور جدید بسازید، یک ردیف خدمات اضافه کنید و **ذخیره پیش‌نویس** را بزنید. پس از بررسی مبلغ، **ثبت قطعی فاکتور** را بزنید و لینک **سند مرتبط** را باز کنید. خرید نیز با همین گردش‌کار از منوی خرید در دسترس است.
-3. در **دریافت و پرداخت** همان فاکتور را انتخاب کنید و بخشی از مانده را دریافت کنید. ماندهٔ فاکتور و سند این دریافت را بررسی کنید.
-4. در **بانک و صندوق**، CSV را به شکل زیر وارد کنید. تاریخ و مبلغ را از دریافت مرحلهٔ قبل بگیرید. برای پرداخت وجه، مبلغ منفی وارد کنید.
-
-```csv
-date,amount,reference
-2026-12-07,500000,BANK-TEST-1
-```
-
-5. اگر همان حساب بانک، تاریخ و مبلغ در سند قطعی وجود داشته باشد، سند پیشنهادی را انتخاب و **تأیید تطبیق** کنید.
-6. در **اسناد حسابداری** مقدار بدهکار و بستانکار یک پیش‌نویس دستی را متفاوت وارد کنید. ثبت قطعی باید رد شود. بعد از متوازن‌کردن ردیف‌ها، سند را قطعی کنید و در **تراز آزمایشی** نتیجه را ببینید.
-7. هزینه یا درآمد ثبت کنید و **گزارش سود و زیان** را دوباره باز کنید. در **دستیار مالی** از «سود و زیان چقدر است؟» یا «مانده مطالبات چقدر است؟» استفاده کنید تا محاسبه و لینک گزارش منبع را ببینید.
-
-## محدودهٔ تست
-
-دستیار پاسخ‌های محاسباتی را از اسناد قطعی و مانده‌ها می‌گیرد. ورود گردش بانک با CSV انجام می‌شود. مدل زبانی خارجی، OCR، وب‌سرویس بانک و ارسال صورتحساب به سامانه مؤدیان در این نسخه راه‌اندازی نشده‌اند. نرخ مالیات ورودی برای تست جریان محاسبه است.
-
-## تست خودکار
-
-پس از تنظیم `DATABASE_URL` و `TEST_DATABASE_URL` روی یک پایگاه آزمایشی جداگانه اجرا کنید:
-
-```text
-alembic upgrade head
+```bash
+python -m alembic upgrade head
 python -m pytest -q
 ```
 
+رابط Next.js موجود با `Start-Next.ps1` روی پورت ۳۰۰۰ اجرا می‌شود و به پایتون پورت ۸۰۰۰ متصل است. مسیرهای اصلی مالی به همان رابط عملیاتی پایتون هدایت می‌شوند؛ مرکز عملیات `/finance`، انتخاب شرکت و صفحه‌های مدیریت نشست و اعضای Next.js نیز حفظ شده‌اند. ساخت آن با `npm ci`، `npm run lint` و `npm run build` انجام می‌شود.
 
-## دستیار هوشمند محلی (MVP)
+## محدوده
 
-این نسخه یک لایه Provider مستقل دارد و به‌صورت پیش‌فرض از Ollama روی همان سیستم استفاده می‌کند.
-پس از نصب Ollama:
+این انتشار برای تست و ارائهٔ مرحله‌های ۱ و ۲ آماده شده است. عرضهٔ عمومی، ارزیابی حسابدار مستقل و مراحل بعدی برنامه کار جداگانه‌اند. صورت جریان نقد کامل به تفکیک فعالیت، سامانهٔ مؤدیان، حقوق و دستمزد، تولید، انبار صنعتی، OCR و آموزش ML/DL در این انتشار اضافه نشده‌اند. تاریخ فرم‌ها میلادی است. تاریخچهٔ حسابرسی جدید از زمان ارتقا ثبت می‌شود؛ سابقهٔ پیش از آن بازسازی نشده است.
 
-```powershell
-ollama pull qwen2.5:3b
-ollama serve
-```
-
-در ترمینال پروژه:
-
-```powershell
-Copy-Item .env.example .env
-python -m uvicorn app.main:app --reload
-```
-
-صفحه دستیار: `http://127.0.0.1:8000/assistant`
-
-وضعیت موتور: `http://127.0.0.1:8000/api/v1/ai/health`
-
-تنظیمات قابل تغییر در `.env`:
-- `AI_PROVIDER=ollama` برای Ollama محلی
-- `AI_BASE_URL=http://127.0.0.1:11434`
-- `AI_MODEL=qwen2.5:3b`
-- `AI_ENABLED=true`
-
-برای سرویس‌های سازگار با OpenAI API (مانند برخی استقرارهای vLLM یا LM Studio)، می‌توان `AI_PROVIDER=openai-compatible`، آدرس `AI_BASE_URL`، مدل `AI_MODEL` و در صورت نیاز `AI_API_KEY` را تنظیم کرد. این حالت به‌صورت پیش‌فرض فعال نیست.
-
-**محدوده MVP:** دستیار از محاسبات واقعی حسابداری برای زمینه پاسخ استفاده می‌کند و مدل محلی پاسخ را توضیح می‌دهد. اگر مدل در دسترس نباشد، پاسخ محاسباتی قبلی نمایش داده می‌شود. در این نسخه Agent هنوز عملیات نوشتنی اجرا نمی‌کند؛ RAG، OCR و مدل‌های ML/DL در این بسته پیاده‌سازی نشده‌اند و در فازهای بعدی اضافه می‌شوند. هیچ کلید API در رابط مرورگر ذخیره نمی‌شود.
-
-## Frontend Design System (Phase 1)
-
-The shared UI library is available under `components/ui` and can be previewed at `/design-system` after starting the Next.js app. The application now uses self-hosted Vazirmatn fonts, centralized design tokens, a responsive workspace shell, reusable form/table/card/modal primitives, semantic alerts and a toast notification provider.
-
-See `docs/DESIGN_SYSTEM.md` for tokens, component APIs and usage examples. The design-system showcase uses sample values only; it is not a production financial screen.
+شمارهٔ «Phase» در اسناد قدیمی پوشهٔ docs به انتشارهای پیشین مربوط است. برنامهٔ جاری در `PHASE12_LEDGER_030_FA.md` توضیح داده شده است.
 
 
-## Authentication & Workspace (Phase 2)
+## Phase 5.1 — Agent Execution & Security
 
-The Next.js workspace now includes `/login`, `/register`, `/companies`, `/settings/team` and `/settings/security`. Authentication uses an HttpOnly cookie backed by revocable database sessions; company selection is stored on the current session. Company membership is validated server-side and roles are centralized in `app/core/permissions.py`.
+- پیشنهاد AI از نوع `journal_draft` پس از تأیید مالک/مدیر، دوباره از نظر هش، حساب‌های فعال، طرف‌حساب و دوره مالی اعتبارسنجی می‌شود.
+- اجرای تأییدشده از سرویس واقعی حسابداری (`finance.create_journal`) استفاده می‌کند و فقط سند `draft` با منبع `ai_agent` می‌سازد؛ AI امکان ثبت قطعی سند را ندارد.
+- شناسهٔ عملیات پایدار، قفل ردیف شرکت و شناسهٔ یکتای سند از ایجاد سند تکراری در retry جلوگیری می‌کند. تأیید مجدد همان پیشنهاد، نتیجهٔ قبلی را برمی‌گرداند.
+- رویدادهای `ai_proposal_executed` و `ai_proposal_rejected` در `ledger_audit_events` ثبت می‌شوند.
+- تمام مسیرها همچنان با عضویت شرکت و `company_id` محدودند؛ فقط مالک/مدیر مجاز به تأیید و اجرای پیشنهاد است.
+- مهاجرت جدید: `0009_ai_agent_execution` (پس از `0008_release_workflows`).
 
-Before running the updated application, apply the new migration:
-
-```bash
-alembic upgrade head
-```
-
-For the Next.js app, run FastAPI on port 8000 and Next.js on port 3000 during development. `FASTAPI_INTERNAL_URL` controls the Next.js API rewrite destination. In production, deploy behind HTTPS and set `ENVIRONMENT=production` and `AUTH_COOKIE_SECURE=true`. See `docs/PHASE2_AUTH_WORKSPACE.md` for endpoints, role boundaries and remaining production hardening.
-
-
-## Phase 3 — Financial API Integration
-
-The company-scoped financial API is available under `/api/v1/companies/{company_id}/finance`. It covers people, chart read access, journal drafts/posting, sales and purchase invoice lifecycle, invoice settlements, expenses/income, bank statement import and reconciliation. The consolidated Next.js entry point is `/finance`; the legacy financial page paths redirect to their matching module. See `docs/PHASE3_FINANCIAL_API.md` for the endpoint contract and known UI gaps.
-
-Configure `FASTAPI_INTERNAL_URL` for the Next.js rewrite when the backend is not running at `http://127.0.0.1:8000`.
-
-## Phase 3.1 — Complete Financial UI
-
-See [`docs/PHASE3_1_FINANCIAL_UI.md`](docs/PHASE3_1_FINANCIAL_UI.md) for the delivered finance workspace, added endpoints, test status, manual end-to-end scenario, and production gates.
-
-
-## Phase 4 — Reporting Center
-
-The authenticated reporting API and live Next.js Reporting Center are documented in [`docs/PHASE4_REPORTING_CENTER.md`](docs/PHASE4_REPORTING_CENTER.md). Reports include dashboard, trial balance, general ledger, profit and loss, balance sheet, cash movement and party ledger. The reporting API excludes all journal entries except `posted` entries.
-
-## Phase 5 — AI Workspace
-
-Phase 5 adds company-scoped AI conversations, persistent message history, live provider health, posted-ledger company context, allowlisted read-only Agent tools, and hash-bound operation proposal review. See `docs/PHASE5_AI_WORKSPACE.md` for endpoints and safety boundaries.
-
-Apply the new migration with `alembic upgrade head`. The proposal approval endpoint records owner/admin decisions against an immutable payload hash; it does not execute financial writes in this phase.
+این فاز فقط اجرای امن پیش‌نویس سند روزنامه را پیاده‌سازی می‌کند؛ فاکتور، پرداخت، بانک و اجرای SQL آزاد در محدودهٔ ابزارهای نوشتنی نیستند.

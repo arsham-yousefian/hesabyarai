@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import token with context %}
+{% block content %}
+  <section class="panel stack">
+    <h2>نشست‌های فعال</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>آغاز نشست (UTC)</th><th>انقضا (UTC)</th><th>وضعیت</th></tr></thead>
+        <tbody>
+          {% for item in sessions %}
+          <tr><td><bdi>{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</bdi></td><td><bdi>{{ item.expires_at.strftime('%Y-%m-%d %H:%M') }}</bdi></td><td>{{ "نشست فعلی" if item.is_current else "نشست دیگر" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if sessions|length > 1 %}
+      <form method="post">{{ token(csrf) }}<button name="action" value="revoke">بستن نشست‌های دیگر</button></form>
+    {% endif %}
+  </section>
+  <section class="panel stack">
+    <h2>تغییر رمز عبور</h2>
+    <p class="muted">پس از تغییر رمز، با رمز تازه دوباره وارد شوید.</p>
+    <form method="post" class="stack">
+      {{ token(csrf) }}
+      <label>رمز فعلی<input type="password" name="old" autocomplete="current-password" maxlength="128" required></label>
+      <label>رمز تازه<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <label>تکرار رمز تازه<input type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <div><button name="action" value="change" class="primary">تغییر رمز</button></div>
+    </form>
+  </section>
+{% endblock %}

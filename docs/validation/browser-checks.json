@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "Real demo company created; dashboard uses posted ledger data",
+    "Dimension created through the protected HTML form",
+    "Browser: draft → submit → approve → post succeeded",
+    "All existing Python workspace pages returned HTTP 200",
+    "Mobile dashboard and controls fit the viewport",
+    "Mobile login fits the viewport"
+  ],
+  "javascript_errors": []
+}

@@ -12,7 +12,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-800 focus-visible:ring-brand-500 disabled:bg-brand-300",
+  primary: "bg-emerald text-navy shadow-sm hover:bg-brand-400 focus-visible:ring-brand-500 disabled:bg-brand-300",
   secondary: "bg-brand-50 text-brand-800 hover:bg-brand-100 focus-visible:ring-brand-500",
   outline: "border border-border-strong bg-white text-ink hover:bg-surface-muted focus-visible:ring-brand-500",
   ghost: "text-muted-strong hover:bg-surface-muted hover:text-ink focus-visible:ring-brand-500",

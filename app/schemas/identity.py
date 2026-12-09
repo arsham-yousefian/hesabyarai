@@ -19,7 +19,10 @@ class UserRegister(BaseModel):
     @field_validator("full_name")
     @classmethod
     def normalize_name(cls, value: str) -> str:
-        return " ".join(value.split())
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("نام باید حداقل دو نویسه داشته باشد.")
+        return normalized
 
 
 class UserRead(BaseModel):
@@ -57,7 +60,10 @@ class CompanyCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def normalize_company_name(cls, value: str) -> str:
-        return " ".join(value.split())
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("نام باید حداقل دو نویسه داشته باشد.")
+        return normalized
 
     @field_validator("currency_code")
     @classmethod

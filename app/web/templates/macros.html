@@ -14,7 +14,7 @@
   {% set icons = {"/dashboard":"layout-dashboard", "/accounting":"book-open", "/accounting/chart":"list-tree",
     "/sales":"receipt", "/purchases":"file-plus", "/expenses":"arrow-up-left", "/income":"arrow-down-left",
     "/receivables":"arrow-left-right", "/banking":"landmark", "/reports":"chart-no-axes-column-increasing",
-    "/people":"users", "/assistant":"sparkles", "/settings":"settings-2"} %}
+    "/ledger-control":"shield-check", "/people":"users", "/assistant":"sparkles", "/settings":"settings-2"} %}
   <nav aria-label="منوی حساب‌یار">
     {% for group, links in sidebar %}
       <div class="nav-section">
@@ -31,13 +31,22 @@
 
 {% macro token(csrf) -%}
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if organization %}<input type="hidden" name="workspace_company" value="{{ organization.id }}">{% endif %}
 {%- endmacro %}
 
 {% macro field(label, name, value="", type="text", required=false, maximum=200, ltr=false) %}
+  {% if type == 'date' %}
+  <label>{{ label|replace(" میلادی", "") }}
+    <input name="{{ name }}" value="{{ value|jalali }}" type="text" inputmode="numeric" dir="ltr"
+           maxlength="10" placeholder="۱۴۰۵/۰۹/۱۸" aria-describedby="date-format-help" {% if required %}required{% endif %}>
+    {% if value and value|string|length == 10 and '-' in value|string %}<small class="muted"><bdi>{{ value }}</bdi> میلادی</small>{% endif %}
+  </label>
+  {% else %}
   <label>{{ label }}
     <input name="{{ name }}" value="{{ value or '' }}" type="{{ type }}" maxlength="{{ maximum }}"
            {% if required %}required{% endif %}{% if ltr %} dir="ltr"{% endif %}>
   </label>
+  {% endif %}
 {% endmacro %}
 
 {% macro select(label, name, options, value="", empty=none) %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="panel stack">
+    <h2>گزارش مشکل</h2>
+    <p>کد پیگیریِ همان صفحهٔ خطا، زمان تقریبی و کاری را که انجام می‌دادید به پشتیبان بدهید.</p>
+    {% if support_email %}<a class="button" href="mailto:{{ support_email }}">ایمیل پشتیبانی</a>{% else %}<p>با مدیر سامانهٔ سازمان تماس بگیرید.</p>{% endif %}
+  </section>
+{% endblock %}

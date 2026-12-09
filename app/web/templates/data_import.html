@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros.html" import token with context %}
+{% block content %}
+  {% if summary %}
+  <section class="panel stack">
+    <h2>{{ "نتیجهٔ پیش‌نمایش" if proof else "خلاصهٔ بسته" }}</h2>
+    <dl class="import-summary">
+      {% for key, label in (('accounts','حساب'), ('contacts','شخص'), ('opening','افتتاحیه'), ('journals','سند'),
+                            ('debit','جمع بدهکار'), ('credit','جمع بستانکار')) %}
+      <div><dt>{{ label }}</dt><dd><bdi>{{ summary[key]|fa }}</bdi>{% if key in ['debit','credit'] %} {{ finance.unit }}{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if proof %}
+    <form method="post" enctype="multipart/form-data" class="stack">
+      {{ token(csrf) }}
+      <input type="hidden" name="proof" value="{{ proof }}">
+      <label>همان فایل بررسی‌شده را انتخاب کنید<input name="file" type="file" accept=".xlsx" required></label>
+      <div><button class="primary" data-confirm="اطلاعات در پروندهٔ {{ organization.name }} وارد شود؟">تأیید و ورود اطلاعات</button></div>
+    </form>
+    {% else %}
+    <a class="button" href="/accounting">مشاهدهٔ اسناد و پیش‌نویس‌ها</a>
+    {% endif %}
+  </section>
+  {% endif %}
+  <section class="panel stack">
+    <h2>آماده‌سازی فایل</h2>
+    <p>قالب را دانلود کنید. مبلغ‌ها را به {{ finance.unit }}، کدها و شناسه‌ها را به صورت متن و تاریخ را به شکل شمسی با <bdi>/</bdi> یا میلادی با <bdi>-</bdi> وارد کنید. برگه‌های بدون اطلاعات را خالی بگذارید.</p>
+    <a class="button" href="/data-import/template">دانلود الگوی Excel</a>
+    <details>
+      <summary>راهنمای برگه‌ها</summary>
+      <ul>
+        <li><bdi>accounts</bdi> برای کدینگ. والد را با کد آن و نوع را با <bdi>asset, liability, equity, revenue, expense</bdi> مشخص کنید. گروهی = ۱ و قابل ثبت = ۰.</li>
+        <li><bdi>contacts</bdi> برای اشخاص. نوع را با <bdi>customer, supplier, both, other</bdi> مشخص کنید. برای ارجاع از سند، شناسهٔ ملی را وارد کنید.</li>
+        <li><bdi>opening</bdi> برای ماندهٔ افتتاحیهٔ اولیه. ابتدا یک دورهٔ باز بسازید.</li>
+        <li><bdi>journals</bdi> برای سندها. به ردیف‌های یک سند، مرجع، تاریخ و شرح اصلی یکسان بدهید. هر ردیف یک مبلغ مثبت در یکی از دو ستون دارد.</li>
+      </ul>
+      <p>ترتیب ستون‌ها آزاد است. عنوان ستون‌ها را از الگو بردارید. سقف هر برگه ۱۰۰۰ ردیف و حجم کل ۲ مگابایت است. سندها به شکل پیش‌نویس وارد می‌شوند.</p>
+    </details>
+    <form method="post" enctype="multipart/form-data" class="stack">
+      {{ token(csrf) }}
+      <label>فایل Excel<input name="file" type="file" accept=".xlsx" required></label>
+      <div><button class="primary">بررسی و پیش‌نمایش فایل</button></div>
+    </form>
+  </section>
+{% endblock %}

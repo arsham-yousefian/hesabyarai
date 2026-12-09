@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "macros.html" import token %}
+{% from "macros.html" import token, field with context %}
 {% block content %}
   <div class="split">
-    <section class="panel stack">
+    <section class="panel stack" style="align-content:start">
       <div class="row-between">
         <h2>گفت‌وگو با دستیار مالی</h2>
         <span class="pill">AI · Local First</span>
@@ -13,24 +13,101 @@
         <label>پیام شما<textarea name="prompt" required maxlength="1200" rows="4" placeholder="مثلاً سود خالص شرکت در اسناد قطعی چقدر است؟">{{ question }}</textarea></label>
         <div><button class="primary">ارسال به دستیار</button></div>
       </form>
-      {% if answer %}
+      {% for message in history|default([]) %}
         <div class="panel stack" role="status">
-          <div class="row-between"><strong>پاسخ حساب‌یار</strong><small class="muted">
-            {% if ai_mode == "local-llm" %}پاسخ مدل محلی{% elif ai_mode == "configured-provider" %}پاسخ مدل متصل{% else %}پاسخ محاسباتی پشتیبان{% endif %}
-          </small></div>
-          <p class="message" style="white-space:pre-wrap">{{ answer }}</p>
-          {% if report %}<div><a class="button" href="/reports?report={{ report }}">مشاهده گزارش منبع</a></div>{% endif %}
+          <div class="row-between"><strong>{{ "شما" if message.role == "user" else "پاسخ حساب‌یار" }}</strong>
+            {% if message.role == "assistant" %}<small class="muted">{{ "مدل محلی" if message.metadata_json.mode == "local-llm" else "پاسخ محاسباتی" }}</small>{% endif %}
+          </div>
+          <p class="message" style="white-space:pre-wrap">{{ message.content }}</p>
+          {% if message.role == "assistant" and message.metadata_json.verified_context %}
+          <details><summary>اطلاعات مرجع محاسبه‌شدهٔ برنامه</summary><p style="white-space:pre-wrap">{{ message.metadata_json.verified_context }}</p></details>
+          {% endif %}
+          {% if message.role == "assistant" %}<a class="button" href="/reports?report=income">مشاهده گزارش منبع</a>{% endif %}
         </div>
-      {% endif %}
+      {% endfor %}
       <p class="muted">نسخه اولیه: دستیار تحلیل و پاسخ‌گویی دارد؛ عملیات مالی را مستقیماً ثبت یا قطعی نمی‌کند.</p>
     </section>
-    <section class="panel stack">
+    <section class="panel stack" style="align-content:start">
+      <h2>تاریخچه گفتگوهای شرکت</h2>
+      <form method="post" action="/assistant/new">{{ token(csrf) }}<button class="primary">گفت‌وگوی جدید</button></form>
+      {% for item in conversations %}<a class="button" href="/assistant?conversation={{ item.id }}">{{ item.title }}</a>{% endfor %}
       <h2>شروع سریع</h2>
-      {% for item in ("سود و زیان چقدر است؟", "مانده مطالبات و بدهی چقدر است؟", "مانده نقد و بانک چقدر است؟") %}
-        <a class="button" href="/assistant?prompt={{ item|urlencode }}">{{ item }}</a>
+      {% for item in ("سود و زیان چقدر است؟", "مانده مطالبات و بدهی چقدر است؟", "مانده نقد و بانک چقدر است؟", "آخرین اسناد قطعی را فهرست کن", "هزینه‌های غیرعادی را بررسی کن", "مغایرت‌های بانکی را توضیح بده") %}
+        <a class="button" href="/assistant?prompt={{ item|urlencode }}{% if conversation %}&amp;conversation={{ conversation.id }}{% endif %}">{{ item }}</a>
       {% endfor %}
       <hr>
       <h3>وضعیت موتور هوش مصنوعی</h3>
+      <p class="pill">{{ health.provider }} · {{ health.model }} · {{ "متصل" if health.available else "در دسترس نیست" }}</p>
+      {% if health.error %}<p class="muted">{{ health.error }}</p>{% endif %}
+      <h3>ابزارهای دستیار</h3>
+      <form method="post" action="/assistant/tool{% if conversation %}?conversation={{ conversation.id }}{% endif %}" class="stack">
+        {{ token(csrf) }}
+        <select name="tool"><option value="financial_summary">خلاصه مالی</option><option value="trial_balance">تراز آزمایشی</option><option value="recent_entries">اسناد اخیر</option><option value="party_lookup">جست‌وجوی طرف حساب</option></select>
+        <label>نام طرف حساب<input name="name" maxlength="80"></label><button>اجرای ابزار</button>
+      </form>
+      {% if tool_result %}
+      {% set result = tool_result.result %}
+      <div class="table-wrap">
+        {% if tool_result.tool == 'financial_summary' %}
+        <dl class="import-summary">
+          {% for key, label in (('revenue','درآمد'), ('expense','هزینه'), ('net_profit','سود خالص'), ('cash_and_bank','نقد و بانک'), ('receivables','مطالبات'), ('payables','بدهی')) %}
+          <div><dt>{{ label }}</dt><dd><bdi>{{ finance.money(result[key]) }}</bdi> {{ finance.unit }}</dd></div>
+          {% endfor %}
+        </dl>
+        <p>{{ result.period }} · تا {{ result.as_of|jalali }}</p>
+        <a href="/reports">بازکردن مرکز گزارش‌ها</a>
+        {% elif result %}
+        <table>
+          {% if tool_result.tool == 'trial_balance' %}
+          <thead><tr><th>حساب</th><th>بدهکار ({{ finance.unit }})</th><th>بستانکار ({{ finance.unit }})</th></tr></thead>
+          <tbody>{% for row in result %}<tr><td>{{ row.code }} · {{ row.name }}</td><td>{{ finance.money(row.debit) }}</td><td>{{ finance.money(row.credit) }}</td></tr>{% endfor %}</tbody>
+          {% elif tool_result.tool == 'recent_entries' %}
+          <thead><tr><th>سند</th><th>تاریخ</th><th>شرح</th></tr></thead>
+          <tbody>{% for row in result %}<tr><td><a href="/accounting/{{ row.id }}">{{ row.number|fa }}</a></td><td>{{ row.date|jalali }}</td><td>{{ row.description }}</td></tr>{% endfor %}</tbody>
+          {% else %}
+          <thead><tr><th>نام شخص</th><th>نوع</th></tr></thead>
+          <tbody>{% for row in result %}<tr><td>{{ row.name }}</td><td>{{ {'customer':'مشتری','supplier':'تأمین‌کننده','both':'مشتری و تأمین‌کننده','other':'سایر'}.get(row.type) }}</td></tr>{% endfor %}</tbody>
+          {% endif %}
+        </table>
+        {% else %}<p>ردیفی برای نمایش پیدا نشد.</p>{% endif %}
+      </div>
+      {% endif %}
+      {% if conversation and finance.can_write %}
+      <h3>پیش‌نمایش پیشنهاد سند</h3>
+      <p class="muted">بررسی پیشنهاد سند را ثبت نمی‌کند. برای ثبت نهایی از بخش اسناد حسابداری استفاده کنید.</p>
+      <form method="post" action="/assistant/proposal?conversation={{ conversation.id }}" class="stack">
+        {{ token(csrf) }}
+        <div class="fields">{{ field("تاریخ سند", "entry_date", today, type="date", required=true) }}{{ field("شرح سند", "description", required=true, maximum=400) }}</div>
+        <div class="table-wrap"><table data-proposal-table>
+          <thead><tr><th>حساب</th><th>بدهکار ({{ finance.unit }})</th><th>بستانکار ({{ finance.unit }})</th><th>شرح ردیف</th></tr></thead>
+          <tbody>
+          {% for i in range(2) %}
+          <tr><td><select aria-label="حساب ردیف" name="account"><option value="">انتخاب حساب</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.code }} · {{ account.name }}</option>{% endfor %}</select></td>
+          <td><input aria-label="بدهکار" name="debit" inputmode="numeric" dir="ltr" maxlength="24"></td>
+          <td><input aria-label="بستانکار" name="credit" inputmode="numeric" dir="ltr" maxlength="24"></td>
+          <td><input aria-label="شرح ردیف" name="line_description" maxlength="200"></td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+        <div class="actions"><button type="button" data-proposal-add hidden>افزودن ردیف</button><button>بررسی و ایجاد پیشنهاد</button></div>
+      </form>
+      {% endif %}
+      {% for proposal in proposals %}
+        <div class="panel stack"><strong>{{ proposal.title }}</strong><span>{{ {"pending":"در انتظار بررسی","approved":"تأییدشده","rejected":"ردشده"}.get(proposal.status,proposal.status) }}</span>
+          <p>{{ proposal.payload.entry_date|jalali }} · {{ proposal.payload.description }}</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>حساب</th><th>بدهکار ({{ finance.unit }})</th><th>بستانکار ({{ finance.unit }})</th><th>شرح</th></tr></thead>
+            <tbody>{% for line in proposal.payload.lines %}
+              <tr><td>{{ account_names.get(line.account_id, 'حساب خارج از فهرست') }}</td><td>{{ finance.money(line.debit) }}</td><td>{{ finance.money(line.credit) }}</td><td>{{ line.description or '' }}</td></tr>
+            {% endfor %}</tbody>
+          </table></div>
+          {% if proposal.status == "pending" and finance.can_post %}
+          <form method="post" action="/assistant/review?conversation={{ conversation.id }}" class="row">
+            {{ token(csrf) }}<input type="hidden" name="proposal_id" value="{{ proposal.id }}"><input type="hidden" name="payload_hash" value="{{ proposal.payload_hash }}">
+            <button name="decision" value="approve">تأیید</button><button name="decision" value="reject">رد</button>
+          </form>{% endif %}
+        </div>
+      {% endfor %}
       <p class="muted">موتور پیش‌فرض Ollama است. پس از نصب Ollama و دریافت مدل، دستیار از مدل محلی استفاده می‌کند. در صورت خاموش بودن مدل، محاسبات مالی موجود همچنان پاسخ‌گو خواهند بود.</p>
       <a class="button" href="/api/v1/ai/health" target="_blank" rel="noopener">بررسی اتصال هوش مصنوعی</a>
       <a class="button" href="/docs" target="_blank" rel="noopener">مستندات API</a>

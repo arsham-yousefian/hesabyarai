@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="panel stack">
+    {% for label, done, href, action in steps %}
+    <div class="toolbar setup-step">
+      <strong>{{ label }}</strong>
+      {% if done %}<span class="pill">انجام شده</span>{% endif %}
+      <a class="button" href="{{ href }}">{{ action }}</a>
+    </div>
+    {% endfor %}
+    {% if finance is defined and finance.can_post %}
+    <div class="actions"><a class="button" href="/data-import">انتقال داده از Excel</a><a class="button" href="/settings#company-members">اعضای پرونده</a></div>
+    {% endif %}
+  </section>
+{% endblock %}

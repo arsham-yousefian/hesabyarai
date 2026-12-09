@@ -71,6 +71,9 @@ def chart_page(request, db, *, view=None, error=None, status_code=200, values=No
     rows, target, parent, account_index = [], None, None, {}
     try:
         user = current_user(request, db)
+        if not user:
+            from app.web.auth_pages import page
+            return page(request,mode,error=error,status=status_code)
         if user:
             company_list = companies.list_my_companies(db, user)
             requested = view.get("company")
@@ -117,12 +120,14 @@ def chart_page(request, db, *, view=None, error=None, status_code=200, values=No
         balances=BALANCES, levels=LEVELS, roles=ROLES,
     )
     if selected and request.cookies.get(COMPANY_COOKIE) != str(selected.id):
-        set_private_cookie(response, request, COMPANY_COOKIE, str(selected.id))
+        auth.select_company(str(selected.id), request, response, user, db)
     return response
 
 
 @router.get("")
 def get_chart_page(request: Request, db: Db):
+    if not current_user(request, db):
+        return redirect("/login?next=/accounting/chart")
     return chart_page(request, db)
 
 
@@ -135,7 +140,7 @@ def start_session(request: Request, form: Form, db: Db):
             payload = UserRegister(full_name=form.get("full_name"), **fields)
             _user, token = auth.create_registered_user(payload, db)
         else:
-            _user, token = auth.authenticate_user(LoginRequest(**fields), db)
+            _user, token = auth.authenticate_user(LoginRequest(**fields), db, request=request)
     except HTTPException as problem:
         return chart_page(request, db, view=form, error=problem.detail, status_code=problem.status_code)
     except ValidationError:
@@ -149,9 +154,9 @@ def start_session(request: Request, form: Form, db: Db):
 
 
 @router.post("/logout")
-def logout(_: Form):
+def logout(request: Request, _: Form, db: Db):
     response = redirect(PATH)
-    response.delete_cookie(AUTH_COOKIE, httponly=True, samesite="strict")
+    auth.logout(request, response, db)
     return response
 
 
@@ -164,7 +169,7 @@ def change_chart(action: str, request: Request, form: Form, db: Db):
         if user is None:
             return chart_page(request, db, error="برای تغییر کدینگ وارد حساب شوید.", status_code=401)
         if action == "company":
-            company_id = companies.create_company(CompanyCreate(name=form.get("name")), db, user).id
+            company_id = companies.create_company(CompanyCreate(name=form.get("name"), currency_code=form.get("currency") or "IRR"), db, user).id
         else:
             if company_id is None:
                 raise HTTPException(422, "ابتدا یک شرکت انتخاب کنید.")

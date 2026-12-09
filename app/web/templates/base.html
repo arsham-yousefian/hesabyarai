@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} | حساب‌یار AI</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/workspace.css?v=2">
-</head>
+  <link rel="stylesheet" href="/static/workspace.css?v=3">
+  <link rel="stylesheet" href="/static/presentation.css?v=3">
+<link rel="stylesheet" href="/static/brand.css?v=navy-emerald-3"></head>
 <body>
   {% from "macros.html" import nav, icon, company_card with context %}
   <a class="skip" href="#main">رفتن به محتوا</a>
@@ -27,22 +28,25 @@
         </details>
         <div class="top-context">
           <span class="top-label">{{ "داشبورد" if request.url.path == "/dashboard" else title }}</span>
-          <small>پنل مدیریت مالی</small>
+          <small>{% if finance is defined %}{{ finance.company.name }} · {{ finance.unit }}{% if workspace_period %} · {{ workspace_period }}{% endif %}{% else %}پنل مدیریت مالی{% endif %}</small>
         </div>
       </div>
       <div class="top-actions">
-        {% block top_actions %}{% endblock %}
+        {% block top_actions %}
+          {% if finance is defined or user %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button>خروج</button></form>{% endif %}
+        {% endblock %}
         {% if finance is defined or organization %}
           <a class="header-profile" href="/settings" aria-label="تنظیمات شرکت">
             <span class="avatar">{{ finance.user.full_name[:1] if finance is defined else organization.name[:1] }}</span>
             <span class="profile-copy"><strong>{{ finance.user.full_name if finance is defined else organization.name }}</strong><small>{{ "فضای شرکت" if finance is undefined else {"owner":"مالک شرکت","admin":"مدیر شرکت","accountant":"حسابدار","viewer":"مشاهده‌گر"}.get(finance.role, "عضو شرکت") }}</small></span>
           </a>
         {% elif not user %}
-          <a class="button header-signin" href="/accounting/chart">{{ icon("log-in") }} ورود</a>
+          <a class="button header-signin" href="/login">{{ icon("log-in") }} ورود</a>
         {% endif %}
       </div>
     </header>
     <main id="main">
+      <span id="date-format-help" class="visually-hidden">تاریخ شمسی با اسلش (۱۴۰۵/۰۹/۱۸) یا میلادی با خط تیره (2026-12-09)</span>
       <div class="page-head">
         <div>
           <h1>{% block heading %}{{ title }}{% endblock %}</h1>
@@ -55,8 +59,10 @@
       {% endblock %}
       {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
       {% if notice %}<p class="notice success" role="status">{{ icon("circle-check") }} {{ notice }}</p>{% endif %}
+      {% if finance is defined and finance.user.email.startswith('demo-') and finance.user.email.endswith('@example.test') %}<p class="notice demo">{{ icon('sparkles') }} شرکت آزمایشی مستقل · تمام مبالغ و اسناد این پرونده ساختگی‌اند.</p>{% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
-</body>
+  <script src="/static/workspace.js?v=4" defer></script>
+{% include 'developer_credit.html' %}</body>
 </html>

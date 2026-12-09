@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import token, field, select %}
+{% from "macros.html" import token, field, select with context %}
 {% block content %}
+  <div class="actions"><a class="button" href="/setup">آماده‌سازی پرونده</a><a class="button" href="/settings/security">امنیت حساب</a><a class="button" href="/support">پشتیبانی</a>{% if finance.can_post %}<a class="button" href="/data-import">ورود اطلاعات از Excel</a>{% endif %}</div>
   <section class="panel stack">
+    <a class="button" href="/ledger-control?tab=periods">قفل تاریخ، بستن دوره و انتقال سال</a>
     <h2>دوره‌های مالی {{ organization.name }}</h2>
     <div class="table-wrap"><table>
     <thead><tr><th>نام دوره</th><th>شروع میلادی</th><th>پایان میلادی</th><th>وضعیت</th></tr></thead><tbody>
@@ -20,7 +22,7 @@
     {% endif %}
   </section>
   {% if finance.can_post %}
-    <section class="panel stack">
+    <section class="panel stack" id="company-members">
       <h2>اعضای شرکت</h2>
       <div class="table-wrap"><table><thead><tr><th>نام</th><th>نقش</th></tr></thead><tbody>
         {% for member in members %}<tr><td>{{ member.user.full_name }}</td><td>{{ member.role }}</td></tr>{% endfor %}

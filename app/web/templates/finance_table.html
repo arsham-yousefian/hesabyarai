@@ -1,5 +1,22 @@
 {% extends "base.html" %}
 {% block actions %}{% if action %}<a class="button primary" href="{{ action[0] }}">{{ action[1] }}</a>{% endif %}{% endblock %}
 {% block content %}
+  {% if pagination %}
+  <form method="get" class="panel filters">
+    <label>جست‌وجوی شماره یا شرح<input name="q" value="{{ pagination.q }}" maxlength="120"></label>
+    <label>وضعیت<select name="status"><option value="">همه</option>
+      {% for key, label in pagination.statuses.items() %}<option value="{{ key }}"{% if key == pagination.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      <option value="void"{% if pagination.status == 'void' %} selected{% endif %}>لغوشده</option>
+    </select></label>
+    <button class="primary">جست‌وجو</button>
+  </form>
+  {% endif %}
   {% include "finance_rows.html" %}
+  {% if pagination %}
+  <nav class="toolbar" aria-label="صفحه‌بندی اسناد">
+    <span>{{ pagination.total|fa }} سند · صفحه {{ pagination.page|fa }} از {{ pagination.pages|fa }}</span>
+    {% if pagination.previous %}<a class="button" href="{{ pagination.previous }}">قبلی</a>{% endif %}
+    {% if pagination.next %}<a class="button" href="{{ pagination.next }}">بعدی</a>{% endif %}
+  </nav>
+  {% endif %}
 {% endblock %}

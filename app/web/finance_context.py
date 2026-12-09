@@ -1,4 +1,7 @@
 from dataclasses import dataclass
+import re
+
+import jdatetime
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
@@ -9,11 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.api.routes.chart import chart_role
 from app.api.routes.companies import list_my_companies
-from app.models.accounting import Account, Contact
+from app.models.accounting import Account, Contact, FiscalPeriod
 from app.models.identity import Company, User
 from app.schemas.chart import LOCAL_DIGITS
 from app.services.finance import FinanceError
-from app.web.common import COMPANY_COOKIE, current_user, format_fa, render, uuid_or_none
+from app.web.common import COMPANY_COOKIE, current_user, format_fa, render, templates, uuid_or_none
 from app.web.demo import amount, form_value
 
 POSTERS = {"owner", "admin"}
@@ -41,11 +44,15 @@ class Workspace:
 
     @property
     def factor(self):
-        return 10 if self.company.currency_code == "IRR" else 1
+        return 1
 
     @property
     def unit(self):
-        return "تومان" if self.factor == 10 else self.company.currency_code
+        return (
+            "ریال"
+            if self.company.currency_code == "IRR"
+            else self.company.currency_code
+        )
 
     def money(self, value):
         return format_fa(self.form_money(value))
@@ -57,15 +64,20 @@ class Workspace:
     def read_money(self, value):
         value = amount(str(value), fractional=self.factor == 10) * self.factor
         if value != value.to_integral_value():
-            raise FinanceError("دقت مبلغ حداکثر یک رقم اعشار برای تومان است.")
+            raise FinanceError("مبلغ باید عدد صحیح در واحد پول شرکت باشد.")
         return int(value)
 
     def lock_for_write(self, *, post=False):
         if not (self.can_post if post else self.can_write):
             raise HTTPException(403, "نقش شما اجازه انجام این عملیات را ندارد.")
-        company = self.db.scalar(select(Company).where(
-            Company.id == self.id, Company.is_active.is_(True),
-        ).with_for_update())
+        company = self.db.scalar(
+            select(Company)
+            .where(
+                Company.id == self.id,
+                Company.is_active.is_(True),
+            )
+            .with_for_update()
+        )
         if company is None:
             raise HTTPException(404, "شرکت فعال پیدا نشد.")
         self.role = chart_role(self.db, self.id, self.user.id)
@@ -74,23 +86,39 @@ class Workspace:
 
     def accounts(self, kinds=None):
         query = select(Account).where(
-            Account.company_id == self.id, Account.is_active.is_(True), Account.is_group.is_(False),
+            Account.company_id == self.id,
+            Account.is_active.is_(True),
+            Account.is_group.is_(False),
         )
         if kinds:
             query = query.where(Account.account_type.in_(kinds))
         return self.db.scalars(query.order_by(Account.code)).all()
 
     def contacts(self, kind=None):
-        query = select(Contact).where(Contact.company_id == self.id, Contact.is_active.is_(True))
+        query = select(Contact).where(
+            Contact.company_id == self.id, Contact.is_active.is_(True)
+        )
         if kind:
             query = query.where(Contact.contact_type.in_((kind, "both")))
         return self.db.scalars(query.order_by(Contact.name)).all()
 
     def show(self, request, template, title, **values):
-        values.setdefault("notice", "عملیات ذخیره شد." if request.query_params.get("saved") else None)
+        values.setdefault(
+            "notice", "عملیات ذخیره شد." if request.query_params.get("saved") else None
+        )
+        today = date.today()
+        period = self.db.scalar(select(FiscalPeriod.name).where(FiscalPeriod.company_id == self.id,
+            FiscalPeriod.start_date <= today, FiscalPeriod.end_date >= today).order_by(FiscalPeriod.start_date.desc()).limit(1))
         return render(
-            request, template, title, organization=self.company, finance=self,
-            today=date.today().isoformat(), operation_key=uuid4(), **values,
+            request,
+            template,
+            title,
+            organization=self.company,
+            finance=self,
+            today=today.isoformat(),
+            workspace_period=period,
+            operation_key=uuid4(),
+            **values,
         )
 
 
@@ -100,7 +128,10 @@ def resolve_workspace(request, db):
         return None
     companies = list_my_companies(db, user)
     active = uuid_or_none(request.cookies.get(COMPANY_COOKIE))
-    company = next((company for company in companies if company.id == active), next(iter(companies), None))
+    company = next(
+        (company for company in companies if company.id == active),
+        next(iter(companies), None),
+    )
     if not company:
         return None
     return Workspace(db, user, company, chart_role(db, company.id, user.id))
@@ -109,9 +140,23 @@ def resolve_workspace(request, db):
 def day(value):
     cleaned = str(value).strip().translate(LOCAL_DIGITS)
     try:
+        if re.fullmatch(r"[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}", cleaned):
+            return jdatetime.date(*map(int, cleaned.split("/"))).togregorian()
         return date.fromisoformat(cleaned)
-    except ValueError as error:
-        raise FinanceError("تاریخ میلادی معتبر وارد کنید.") from error
+    except (ValueError, OverflowError) as error:
+        raise FinanceError("تاریخ معتبر وارد کنید: شمسی با / یا میلادی با - .") from error
+
+
+def jalali_display(value):
+    try:
+        gregorian = date.fromisoformat(str(value))
+        return jdatetime.date.fromgregorian(date=gregorian).strftime("%Y/%m/%d")
+    except (ValueError, OverflowError):
+        return value or ""
+
+
+
+templates.env.filters["jalali"] = jalali_display
 
 
 def identifier(value, message="شناسهٔ عملیات معتبر نیست."):

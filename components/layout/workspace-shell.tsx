@@ -35,7 +35,7 @@ function Sidebar({ open, onClose, companyName }: { open: boolean; onClose: () =>
   const pathname = usePathname();
   return <>
     {open && <button aria-label="بستن منو" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/35 lg:hidden"/>}
-    <aside className={`fixed inset-y-0 right-0 z-50 flex w-[264px] flex-col border-l border-border bg-white transition-transform duration-200 lg:translate-x-0 ${open ? "translate-x-0" : "translate-x-full lg:translate-x-0"}`}>
+    <aside data-brand-nav="true" className={`fixed inset-y-0 right-0 z-50 flex w-[264px] flex-col border-l border-border bg-white transition-transform duration-200 lg:translate-x-0 ${open ? "translate-x-0" : "translate-x-full lg:translate-x-0"}`}>
       <div className="flex h-[72px] items-center justify-between border-b border-border-subtle px-5">
         <Link href="/dashboard" className="flex items-center gap-3" onClick={onClose}>
           <span className="grid size-10 place-items-center rounded-xl bg-brand-800 text-white"><Activity size={20}/></span>

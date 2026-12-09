@@ -48,6 +48,7 @@ def chart_role(db: Session, company_id: UUID, user_id: UUID, *, write: bool = Fa
         raise HTTPException(403, "برای این عضویت نقش مالی تعریف نشده است.")
     if write and role not in MANAGERS:
         raise HTTPException(403, "تغییر کدینگ فقط برای مالک یا مدیر شرکت مجاز است.")
+    db.info["audit_actor"] = user_id
     return role
 
 
@@ -98,6 +99,12 @@ def get_chart(company_id: UUID, db: Db, user: CurrentUser):
 @router.post("/accounts", response_model=AccountRead, status_code=201)
 def create_account(company_id: UUID, payload: AccountCreate, db: Db, user: CurrentUser):
     chart_role(db, company_id, user.id, write=True)
+    account = build_account(company_id, payload, db)
+    commit_chart(db)
+    return account
+
+
+def build_account(company_id: UUID, payload: AccountCreate, db: Session) -> Account:
     if payload.parent_id is None:
         if payload.account_type is None or payload.is_group is False:
             raise HTTPException(422, "حساب کل باید نوع حساب داشته باشد و گروهی باشد.")
@@ -121,9 +128,9 @@ def create_account(company_id: UUID, payload: AccountCreate, db: Db, user: Curre
         normal_balance=payload.normal_balance or NORMAL_BALANCES[account_type],
         level=level,
         is_group=is_group,
+        is_cash_equivalent=parent.is_cash_equivalent if payload.parent_id else False,
     )
     db.add(account)
-    commit_chart(db)
     return account
 
 
@@ -167,6 +174,8 @@ def assign_default(company_id: UUID, purpose: str, payload: DefaultAccountUpdate
     if (not account.is_active or account.is_group or account.account_type != expected_type
             or account.normal_balance != NORMAL_BALANCES[expected_type]):
         raise HTTPException(422, "حساب پیش‌فرض باید فعال، قابل ثبت و دارای نوع و ماهیت مناسب باشد.")
+    if purpose in {'bank', 'cash'}:
+        account.is_cash_equivalent = True
     assignment = db.get(AccountDefault, (company_id, purpose))
     if assignment is None:
         db.add(AccountDefault(company_id=company_id, purpose=purpose, account_id=account.id))
@@ -199,12 +208,13 @@ def seed_chart(company_id: UUID, db: Db, user: CurrentUser):
         account = Account(
             id=uuid4(), company_id=company_id, code=code, name=name, parent_id=parent_id, level=level,
             account_type=account_type, normal_balance=balance, is_group=is_group,
+            is_cash_equivalent=code.startswith("11"),
         )
         db.add(account)
         accounts[code] = account
         # The ORM otherwise inserts the account and its default mapping together
         # without an ordering dependency between these two models.
-        db.flush([account])
+        db.flush()
         return account
 
     try:

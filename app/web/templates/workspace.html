@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import cards as metrics, token, field, select %}
+{% from "macros.html" import cards as metrics, token, field, select with context %}
 {% set labels = {"date":"تاریخ", "status":"وضعیت", "category":"دسته", "account":"حساب", "ref":"پیگیری", "book":"دفاتر", "difference":"مغایرت"} %}
 {% block actions %}
   {% if section == "accounting" %}<a class="button primary" href="/accounting/new">ثبت سند جدید</a>{% endif %}

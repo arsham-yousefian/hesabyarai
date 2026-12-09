@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import token, field, select, cards %}
+{% from "macros.html" import token, field, select, cards with context %}
 {% block content %}
   {{ cards((("مانده فروش", finance.money(receivable), finance.unit), ("مانده خرید", finance.money(payable), finance.unit))) }}
   {% if finance.can_post %}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بررسی درخواست | حساب‌یار</title>
+  <link rel="stylesheet" href="/static/workspace.css?v=3">
+  <link rel="stylesheet" href="/static/brand.css?v=navy-emerald-3">
+</head>
+<body>
+  <main class="panel narrow stack recovery-panel">
+    <h1>درخواست انجام نشد</h1>
+    <p class="notice error" role="alert">{{ message }}</p>
+    <p class="muted">کد پیگیری <bdi>{{ request_id }}</bdi></p>
+    <div class="actions"><a class="button primary" href="/">بازگشت به فضای کاری</a><a class="button" href="/support">پشتیبانی</a></div>
+  </main>
+  {% include 'developer_credit.html' %}
+</body>
+</html>

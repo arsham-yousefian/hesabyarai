@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import field, select %}
+{% from "macros.html" import field, select with context %}
 {% block content %}
   <section class="panel stack">
     <form class="filters">
@@ -13,8 +13,9 @@
       {% endif %}
       <button class="primary">نمایش گزارش</button>
     </form>
-    <p class="muted">مبالغ به {{ finance.unit }} هستند. {% if view == "balance" %}ترازنامه تا پایان بازه است.{% elif view == "parties" %}مانده‌ها براساس آخرین تسویهٔ فاکتورهاست.{% else %}منبع محاسبه، اسناد قطعی دوره است.{% endif %}</p>
+    <p class="muted">مبالغ به {{ finance.unit }} هستند. {% if view == "balance" %}ترازنامه تا پایان بازه است.{% elif view == "parties" %}ماندهٔ فاکتورهای قطعی تا تاریخ پایان، با حذف تسویه‌های بعد از آن محاسبه می‌شود.{% else %}منبع محاسبه، اسناد قطعی دوره است.{% endif %}</p>
   </section>
+  {% if view == "cash" %}<p class="notice">این گزارش گردش خالص نقد در سطح هر سند است؛ انتقال داخلی درون سند از ورود/خروج خالص کنار گذاشته می‌شود. طبقه‌بندی کامل فعالیت‌های عملیاتی، سرمایه‌گذاری و تأمین مالی در این مرحله ارائه نمی‌شود.</p>{% endif %}
   {% if totals %}
     <div class="cards">
       {% for label, amount in totals %}<div class="panel metric"><span>{{ label }}</span><strong><bdi>{{ finance.money(amount) }}</bdi></strong></div>{% endfor %}

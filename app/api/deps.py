@@ -40,6 +40,8 @@ def get_current_user(
         claims = decode_access_claims(token)
         user_id = UUID(claims["sub"])
         jti = claims.get("jti")
+        if not jti:
+            raise unauthorized
         if jti:
             session = db.scalar(select(AuthSession).where(AuthSession.token_jti == jti, AuthSession.revoked_at.is_(None)))
             if session is None or session.expires_at <= datetime.now(timezone.utc) or session.user_id != user_id:
@@ -49,4 +51,5 @@ def get_current_user(
     user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
     if user is None:
         raise unauthorized
+    db.info["audit_actor"] = user.id
     return user

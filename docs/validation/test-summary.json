@@ -1,0 +1,14 @@
+{
+  "release": "0.3.0",
+  "date": "2026-12-08",
+  "python_tests_passed": 74,
+  "python_test_warnings": 2,
+  "typescript_build": "passed",
+  "python_static_names": "passed",
+  "postgres": "16.2",
+  "python": "3.12",
+  "next": "15.5.29",
+  "browser": "Chromium headless",
+  "actual_ollama_inference_in_this_run": false,
+  "source_release_sha256": "27da8cc0bf2df6ce569e2d67f70179185ecedd42a358b5151e330fa0d3b5e4e3"
+}

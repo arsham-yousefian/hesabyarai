@@ -46,6 +46,10 @@ class AccountRead(BaseModel):
     level: int
     is_group: bool
     is_active: bool
+    is_cash_equivalent: bool = False
+    requires_contact: bool = False
+    requires_project: bool = False
+    requires_cost_center: bool = False
 
 
 class DefaultAccountUpdate(BaseModel):

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "macros.html" import token, field %}
+{% from "macros.html" import token, field with context %}
 {% set journal = kind == "journal" %}
 {% set headings = {"account": "حساب", "debit": "بدهکار", "credit": "بستانکار", "title": "عنوان",
-    "description": "شرح ردیف", "quantity": "تعداد", "price": "قیمت", "discount": "تخفیف"} %}
+    "contact":"طرف حساب", "project":"پروژه", "cost_center":"مرکز هزینه", "contract":"قرارداد", "description": "شرح ردیف", "quantity": "تعداد", "price": "قیمت", "discount": "تخفیف"} %}
 {% block actions %}
   <div class="actions">
     <a class="button" href="{{ base }}">فهرست</a>
@@ -13,6 +13,7 @@
   </div>
 {% endblock %}
 {% block content %}
+  {% if journal and (request.query_params.get('opening')=='1' or record and record.source_type=='opening') %}<p class="notice">افتتاحیهٔ اولیه · فقط ماندهٔ حساب‌های دائمی پیش از شروع کار با این سامانه را وارد کنید. انتقال سال‌های بعد از بخش «دوره و پایان سال» انجام می‌شود.</p>{% endif %}
   {% if record %}
     <section class="panel toolbar"><strong>شماره <bdi>{{ record.entry_number if journal else record.number }}</bdi></strong><span class="pill">{{ status }}</span></section>
   {% endif %}
@@ -23,9 +24,13 @@
     {% endfor %}
     </div>
   {% endif %}
-  <form method="post" class="stack">
+  <form method="post" class="stack"{% if journal and editable %} data-journal-form
+    data-draft-user="{{ finance.user.id }}" data-draft-company="{{ finance.id }}"
+    data-draft-record="{{ record.id if record else '' }}" data-max-lines="{{ max_lines }}"{% endif %}>
     {{ token(csrf) }}
     <input type="hidden" name="key" value="{{ key }}">
+    <input type="hidden" name="source" value="{{ record.source_type if record else request.query_params.get('opening') == '1' and 'opening' or 'manual' }}">
+    <input type="hidden" name="version" value="{{ fields.version if fields.version is defined else 0 }}">
     <fieldset class="panel stack" {% if not editable %}disabled{% endif %}>
       <legend>مشخصات {{ "سند" if journal else "فاکتور" }}</legend>
       <div class="fields">
@@ -47,8 +52,23 @@
     </fieldset>
     <fieldset class="panel flush" {% if not editable %}disabled{% endif %}>
       <legend>ردیف‌ها · {{ finance.unit }}</legend>
+      {% if journal and editable %}
+      <div class="journal-tools" data-journal-tools hidden>
+        <label>جست‌وجوی ردیف حساب<input data-account-search type="search" placeholder="نام یا کد حساب"></label>
+        <span class="muted">انتخاب حساب با Enter و ذخیرهٔ پیش‌نویس با Ctrl+Enter.</span>
+        <details><summary>چسباندن از Excel</summary>
+          <label>ستون‌ها به ترتیب: کد حساب، بدهکار، بستانکار، شرح
+            <textarea data-journal-paste rows="3" maxlength="26000" dir="ltr"></textarea>
+          </label>
+          <button type="button" data-apply-paste>افزودن ردیف‌های چسبانده‌شده</button>
+        </details>
+        <button type="button" data-draft-recover hidden>بازیابی تایپ‌های این تب</button>
+        <button type="button" data-draft-discard hidden>کنار گذاشتن نسخهٔ مرورگر</button>
+        <span data-journal-status aria-live="polite"></span>
+      </div>
+      {% endif %}
       <div class="table-wrap">
-        <table class="row-form">
+        <table class="row-form{% if journal %} journal-form{% endif %}">
           <thead><tr>{% for name in line_fields %}<th>{{ headings[name] }}</th>{% endfor %}{% if editable %}<th>عملیات</th>{% endif %}</tr></thead>
           <tbody>
           {% for line in lines %}
@@ -59,9 +79,18 @@
                     <select name="line_account" aria-label="حساب ردیف {{ loop.index }}">
                       <option value="">انتخاب حساب</option>
                       {% if line.account and line.account not in accounts|map(attribute='id')|map('string')|list %}
-                        <option value="{{ line.account }}" selected>{{ line.account }}</option>
+                        <option value="{{ line.account }}" selected>{{ historical_accounts.get(line.account, "حساب غیرقابل انتخاب") }}</option>
                       {% endif %}
-                      {% for account in accounts %}<option value="{{ account.id }}"{% if account.id|string == line.account %} selected{% endif %}>{{ account.code }} · {{ account.name }}</option>{% endfor %}
+                      {% for account in accounts %}<option value="{{ account.id }}" data-code="{{ account.code }}"{% if account.id|string == line.account %} selected{% endif %}>{{ account.code }} · {{ account.name }}</option>{% endfor %}
+                    </select>
+                  {% elif name in ('contact','project','cost_center','contract') %}
+                    <select name="line_{{ name }}" aria-label="{{ headings[name] }}">
+                      <option value="">بدون {{ headings[name] }}</option>
+                      {% if name == 'contact' %}
+                        {% for item in contacts %}<option value="{{ item.id }}"{% if line.get(name,'') == item.id|string %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                      {% else %}
+                        {% for item in dimensions if item.kind == name %}<option value="{{ item.id }}"{% if line.get(name,'') == item.id|string %} selected{% endif %}>{{ item.code }} · {{ item.name }}{% if not item.is_active %} (غیرفعال){% endif %}</option>{% endfor %}
+                      {% endif %}
                     </select>
                   {% else %}
                     <input name="line_{{ name }}" value="{{ line[name] if line[name] is not none else '' }}" maxlength="200" aria-label="{{ headings[name] }}"
@@ -69,12 +98,13 @@
                   {% endif %}
                 </td>
               {% endfor %}
-              {% if editable %}<td><button name="action" value="remove:{{ loop.index0 }}"{% if lines|length <= minimum %} disabled{% endif %}>حذف ردیف</button></td>{% endif %}
+              {% if editable %}<td><button name="action" value="remove:{{ loop.index0 }}"{% if lines|length <= minimum %} disabled{% endif %}>حذف ردیف</button>{% if journal %}<button type="button" data-copy-row hidden>کپی</button>{% endif %}</td>{% endif %}
             </tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      {% if journal and editable %}<div class="journal-totals" data-journal-totals hidden><span>بدهکار <bdi data-debit></bdi></span><span>بستانکار <bdi data-credit></bdi></span><span>اختلاف <bdi data-difference></bdi> {{ finance.unit }}</span></div>{% endif %}
     </fieldset>
     {% if editable %}
       <div class="actions">
@@ -84,7 +114,32 @@
       </div>
     {% endif %}
   </form>
-  {% if record and finance.can_post and not posted %}
-    <form method="post" class="panel actions">{{ token(csrf) }}<button class="primary" name="action" value="post">ثبت قطعی {{ "سند" if journal else "فاکتور" }}</button></form>
+  {% if journal and editable %}<script src="/static/journal-editor.js?v=2" defer></script>{% endif %}
+  {% if record and journal %}
+    <section class="panel stack workflow-panel">
+      <div class="toolbar"><div><p class="eyebrow">گردش سند</p><h2>از پیش‌نویس تا ثبت قطعی</h2></div><span class="pill">نسخه {{ record.version|fa }}</span></div>
+      <div class="workflow-steps"><span class="done">۱ · تهیه سند</span><span class="{{ 'done' if record.status in ['pending_approval','approved','posted'] else '' }}">۲ · بررسی</span><span class="{{ 'done' if record.status == 'posted' else '' }}">۳ · ثبت قطعی</span></div>
+      {% if record.review_note %}<p class="notice">آخرین یادداشت: {{ record.review_note }}</p>{% endif %}
+      {% if record.is_void %}<p class="notice error">این پیش‌نویس لغو شده و اثری در دفاتر ندارد.</p>
+      {% elif not posted %}
+        <form method="post" class="stack">{{ token(csrf) }}<input type="hidden" name="version" value="{{ record.version }}">
+          {% if record.status in ['draft','rejected','pending_approval'] %}<label>یادداشت بررسی یا دلیل لغو<textarea name="reason" rows="2" maxlength="1000" placeholder="تصمیم خود را با توضیح روشن ثبت کنید"></textarea></label>{% endif %}
+          <div class="actions">
+            {% if finance.can_write and record.status in ['draft','rejected'] %}<button class="primary" name="action" value="submit">ارسال برای بررسی</button><button name="action" value="void">لغو پیش‌نویس</button>{% endif %}
+            {% if finance.can_post and record.status == 'pending_approval' %}<button class="primary" name="action" value="approve">تأیید سند</button><button name="action" value="reject">برگشت برای اصلاح</button>{% endif %}
+            {% if finance.can_post and (record.status == 'approved' or (record.status == 'draft' and finance.role == 'owner') or (record.status == 'draft' and record.source_type not in ['manual','opening'])) %}<button class="primary" name="action" value="post">{{ 'تأیید و ثبت مستقیم مالک' if record.status == 'draft' and record.source_type in ['manual','opening'] else 'ثبت قطعی در دفاتر' }}</button>{% endif %}
+          </div>
+        </form>
+      {% elif finance.can_post and record.source_type in ['manual','opening'] and not record.reversal_of_id %}
+        <details><summary>اصلاح سند قطعی با سند معکوس</summary><p class="muted">اصل سند حفظ می‌شود؛ سند معکوس با تاریخ و دلیل زیر ثبت خواهد شد. برای ثبت اصلاح صحیح، سپس یک سند دستی جدید ایجاد کنید.</p>
+          <form method="post" class="stack">{{ token(csrf) }}<input type="hidden" name="version" value="{{ record.version }}">
+            {{ field('تاریخ برگشت','booked_on',today,type='date',required=true) }}{{ field('دلیل اصلاح','reason',required=true,maximum=1000) }}
+            <div><button name="action" value="reverse">ایجاد و قطعی‌کردن سند معکوس</button></div>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  {% elif record and finance.can_post and not posted %}
+    <form method="post" class="panel actions">{{ token(csrf) }}<button class="primary" name="action" value="post">ثبت قطعی فاکتور</button></form>
   {% endif %}
 {% endblock %}

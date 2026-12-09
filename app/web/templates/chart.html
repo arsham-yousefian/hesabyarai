@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import token, field, select %}
+{% from "macros.html" import token, field, select with context %}
 {% set path = "/accounting/chart" %}
 {% set company_path = path ~ "?company=" ~ organization.id if organization else path %}
 {% block top_actions %}
@@ -8,28 +8,26 @@
   {% endif %}
 {% endblock %}
 {% block content %}
-  {% if not user %}
-    <form method="post" action="{{ path }}/session" class="panel narrow stack">
-      {{ token(csrf) }}
-      <input type="hidden" name="mode" value="{{ mode }}">
-      <h2>{{ "ایجاد حساب کاربری" if mode == "register" else "ورود به حساب کاربری" }}</h2>
-      {% if mode == "register" %}{{ field("نام و نام خانوادگی", "full_name", required=true) }}{% endif %}
-      <label>ایمیل<input type="email" name="email" dir="ltr" required autocomplete="email" maxlength="320"></label>
-      <label>رمز عبور<input type="password" name="password" dir="ltr" required maxlength="128"
-        {% if mode == "register" %}minlength="12" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}></label>
-      <div class="actions">
-        <button class="primary">{{ "ثبت‌نام" if mode == "register" else "ورود" }}</button>
-        <a class="button" href="{{ path }}{% if mode != 'register' %}?mode=register{% endif %}">{{ "حساب کاربری دارم" if mode == "register" else "ایجاد حساب کاربری" }}</a>
-      </div>
-    </form>
-  {% elif not company_list %}
+  {% if not company_list %}
     <form method="post" action="{{ path }}/change/company" class="panel narrow stack">
       {{ token(csrf) }}
       <h2>ایجاد نخستین شرکت</h2>
       {{ field("نام شرکت", "name", values.get("name", ""), required=true) }}
+      {{ select("واحد پول پرونده", "currency", (("IRR","ریال ایران"),("USD","دلار"),("EUR","یورو"),("AED","درهم")), "IRR") }}
       <div><button class="primary">ایجاد شرکت</button></div>
     </form>
   {% else %}
+    <details class="panel">
+      <summary>ایجاد پروندهٔ شرکت دیگر</summary>
+      <form method="post" action="{{ path }}/change/company" class="stack">
+        {{ token(csrf) }}
+        <div class="fields">
+          {{ field("نام شرکت", "name", values.get("name", ""), required=true) }}
+          {{ select("واحد پول پرونده", "currency", (("IRR","ریال ایران"),("USD","دلار"),("EUR","یورو"),("AED","درهم")), "IRR") }}
+        </div>
+        <div><button class="primary">ایجاد شرکت</button></div>
+      </form>
+    </details>
     <div class="toolbar">
       <form method="get" action="{{ path }}" class="filters">
         {{ select("انتخاب شرکت", "company", company_choices, organization.id if organization else "", "انتخاب کنید") }}
