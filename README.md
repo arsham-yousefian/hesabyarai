@@ -1,4 +1,4 @@
-# حساب‌یار AI — نسخهٔ ۰٫۶٫۰
+# حساب‌یار AI — نسخهٔ ۰٫۱۰٫۳
 
 [راهنمای مرحله‌های ۳ و ۴](docs/PHASE34_RELEASE_FA.md) · [Phase 5.1](docs/PHASE5.1_AGENT_EXECUTION_SECURITY.md) · [Phase 6](docs/PHASE6_RAG_FINANCIAL_INTELLIGENCE_FA.md) · [استقرار، پشتیبان و بازیابی](docs/DEPLOYMENT_FA.md)
 
@@ -131,3 +131,6 @@ Operational hardening, request correlation/security headers, optional Prometheus
 
 ## Phase 10.2 — Banking Hub
 See `docs/PHASE10_2_BANKING_HUB_FA.md`. Apply migrations with `alembic upgrade head`.
+
+
+[Phase 10.3 — گزارش جامع نقدینگی و هوشمندی بانکی](docs/PHASE10_3_BANK_AWARE_LIQUIDITY_FA.md)

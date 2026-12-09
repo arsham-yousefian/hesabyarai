@@ -17,6 +17,7 @@ from app.api.routes.financial import access
 from app.models.accounting import Account, JournalEntry, JournalLine, Contact
 from app.models.financial_intelligence import RAGDocument, RAGChunk
 from app.models.finance import BankMovement, Invoice, Payment
+from app.models.banking import BankAccount, BankTransaction
 from app.models.identity import User
 
 router = APIRouter(prefix="/api/v1/companies/{company_id}/intelligence", tags=["Financial Intelligence"])
@@ -433,6 +434,167 @@ def financial_alerts(company_id: UUID, db: Session = Depends(get_db),
             "فاکتورهای ثبت‌نشده یا گردش‌های خارج از سیستم در محاسبات دیده نمی‌شوند."]}
 
 
+
+# ---------------------------------------------------------------------------
+# Phase 10.3 — Bank-aware liquidity intelligence
+# Combines imported statement balances/transactions with posted ledger cash.
+# Bank statement data is not treated as posted accounting data.
+# ---------------------------------------------------------------------------
+@router.get("/liquidity-report")
+def comprehensive_liquidity_report(
+    company_id: UUID,
+    months: int = Query(default=6, ge=1, le=12),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    access(db, company_id, user)
+    from datetime import date as Date
+    from app.models.banking import BankAccount, BankTransaction
+
+    today = Date.today()
+    _, ledger_cash_accounts = _cash_position(db, company_id)
+    ledger_by_id = {x["account_id"]: x for x in ledger_cash_accounts}
+
+    bank_accounts = db.scalars(
+        select(BankAccount).where(
+            BankAccount.company_id == company_id,
+            BankAccount.is_active.is_(True)
+        ).order_by(BankAccount.bank_name, BankAccount.display_name)
+    ).all()
+
+    account_rows = []
+    total_statement_cash = 0
+    total_ledger_cash = 0
+    accounts_with_statement_balance = 0
+    unmatched_count = 0
+    tx_rows = db.scalars(
+        select(BankTransaction).where(
+            BankTransaction.company_id == company_id,
+            BankTransaction.booked_on >= Date(today.year - 1, today.month, 1)
+        ).order_by(BankTransaction.booked_on.desc())
+    ).all()
+
+    tx_by_account = defaultdict(list)
+    for tx in tx_rows:
+        tx_by_account[str(tx.bank_account_id)].append(tx)
+
+    for bank_account in bank_accounts:
+        aid = str(bank_account.id)
+        ledger_row = ledger_by_id.get(str(bank_account.ledger_account_id))
+        ledger_balance = int(ledger_row["balance"]) if ledger_row else None
+        if ledger_balance is not None:
+            total_ledger_cash += ledger_balance
+        account_txs = tx_by_account.get(aid, [])
+        snapshots = [x for x in account_txs if x.balance is not None]
+        latest = max(snapshots, key=lambda x: (x.booked_on, x.created_at)) if snapshots else None
+        statement_balance = int(latest.balance) if latest else None
+        if statement_balance is not None:
+            accounts_with_statement_balance += 1
+            total_statement_cash += statement_balance
+        matched = 0
+        for tx in account_txs:
+            is_matched = bool(tx.movement_id and db.scalar(
+                select(BankMovement.line_id).where(
+                    BankMovement.company_id == company_id,
+                    BankMovement.id == tx.movement_id
+                )
+            ))
+            if is_matched:
+                matched += 1
+        unmatched = len(account_txs) - matched
+        unmatched_count += unmatched
+        difference = (statement_balance - ledger_balance) if statement_balance is not None and ledger_balance is not None else None
+        statement_age_days = (today - latest.booked_on).days if latest else None
+        account_rows.append({
+            "bank_account_id": aid,
+            "bank_name": bank_account.bank_name,
+            "display_name": bank_account.display_name,
+            "masked_account": bank_account.account_number_masked,
+            "ledger_account_id": str(bank_account.ledger_account_id),
+            "ledger_account_name": ledger_row["account"] if ledger_row else None,
+            "ledger_balance": ledger_balance,
+            "statement_balance": statement_balance,
+            "statement_as_of": latest.booked_on.isoformat() if latest else None,
+            "statement_age_days": statement_age_days,
+            "balance_difference": difference,
+            "transaction_count_12m": len(account_txs),
+            "matched_transactions": matched,
+            "unmatched_transactions": unmatched,
+            "reconciliation_status": (
+                "missing_statement_balance" if statement_balance is None else
+                "stale_statement" if statement_age_days is not None and statement_age_days > 45 else
+                "ledger_account_not_cash_equivalent" if ledger_balance is None else
+                "balanced" if difference == 0 else "difference"
+            )
+        })
+
+    # Monthly cash movements are based on imported bank transactions, not
+    # journal postings; they are kept separate to avoid double counting.
+    first_month_index = today.year * 12 + today.month - 1 - (months - 1)
+    month_keys = []
+    for offset in range(months):
+        y, m0 = divmod(first_month_index + offset, 12)
+        month_keys.append(f"{y:04d}-{m0+1:02d}")
+    monthly = {key: {"month": key, "bank_inflows": 0, "bank_outflows": 0,
+                     "net_bank_movement": 0, "transaction_count": 0} for key in month_keys}
+    for tx in tx_rows:
+        key = tx.booked_on.strftime("%Y-%m")
+        if key not in monthly:
+            continue
+        row = monthly[key]
+        row["transaction_count"] += 1
+        if tx.amount > 0:
+            row["bank_inflows"] += int(tx.amount)
+        else:
+            row["bank_outflows"] += abs(int(tx.amount))
+        row["net_bank_movement"] += int(tx.amount)
+
+    discrepancies = [x for x in account_rows if x["balance_difference"] not in (None, 0)]
+    missing_snapshots = [x for x in account_rows if x["statement_balance"] is None]
+    stale_snapshots = [x for x in account_rows if x["reconciliation_status"] == "stale_statement"]
+    forecast_data = cash_forecast(company_id, months, 0.85, 0.95, db, user)
+    return {
+        "company_id": str(company_id),
+        "generated_on": today.isoformat(),
+        "currency_unit": "base_currency_unit",
+        "basis": "latest_imported_bank_statement_snapshots_and_posted_ledger_cash_balances",
+        "summary": {
+            "active_bank_accounts": len(bank_accounts),
+            "accounts_with_statement_balance": accounts_with_statement_balance,
+            "statement_cash_total": total_statement_cash if accounts_with_statement_balance == len(bank_accounts) and bank_accounts else None,
+            "statement_cash_partial_total": total_statement_cash if accounts_with_statement_balance else None,
+            "posted_ledger_cash_total": total_ledger_cash,
+            "statement_vs_ledger_difference": (
+                total_statement_cash - total_ledger_cash if accounts_with_statement_balance else None
+            ),
+            "unmatched_transactions": unmatched_count,
+            "accounts_with_balance_difference": len(discrepancies),
+            "accounts_missing_statement_balance": len(missing_snapshots),
+            "accounts_with_stale_statement": len(stale_snapshots),
+        },
+        "accounts": account_rows,
+        "monthly_bank_activity": [monthly[k] for k in month_keys],
+        "projected_liquidity": {
+            "opening_cash": forecast_data["opening_cash"],
+            "months": forecast_data["months"],
+            "basis": forecast_data["basis"],
+            "assumptions": forecast_data["assumptions"],
+        },
+        "reconciliation_findings": [
+            {"bank_account_id": x["bank_account_id"], "account": x["display_name"],
+             "difference": x["balance_difference"], "statement_as_of": x["statement_as_of"]}
+            for x in discrepancies
+        ],
+        "limitations": [
+            "گردش بانکی فقط شامل فایل‌هایی است که کاربر وارد کرده؛ اتصال زنده بانکی فعال نیست.",
+            "مانده صورت‌حساب از آخرین تراکنش دارای balance واردشده خوانده می‌شود و ممکن است به‌روز نباشد.",
+            "مانده دفترکل فقط از اسناد قطعی ثبت‌شده در حساب‌های نقد و معادل نقد استخراج می‌شود.",
+            "گردش بانکی واردشده به‌تنهایی سند قطعی حسابداری محسوب نمی‌شود و جمع جریان بانکی با جریان دفترکل انجام نمی‌شود تا دوباره‌شماری رخ ندهد.",
+            "این گزارش جایگزین صورت جریان وجوه نقد استاندارد یا تطبیق رسمی بانکی نیست."
+        ]
+    }
+
+
 # ---------------------------------------------------------------------------
 # Phase 10.1 — Business & Financial Advisor
 # Deterministic calculations are performed by the backend. AI may explain these
@@ -515,6 +677,42 @@ def business_financial_advisor(company_id: UUID, db: Db, user: CurrentUser):
             [{"metric": "posted_revenue", "value": totals["revenue"]},
              {"metric": "posted_expense", "value": totals["expense"]}],
             "کیفیت تحلیل و قابلیت سناریوسازی بهبود می‌یابد.")
+    # Phase 10.3: enrich advice with actual imported bank activity and reconciliation.
+    liquidity = comprehensive_liquidity_report(company_id, 6, db, user)
+    liquidity_summary = liquidity["summary"]
+    if liquidity_summary["accounts_with_balance_difference"]:
+        diffs = liquidity["reconciliation_findings"]
+        add("bank_reconciliation", "high", "بررسی مغایرت مانده بانک و دفترکل",
+            f"برای {len(diffs)} حساب بانکی، مانده آخرین صورت‌حساب واردشده با مانده دفترکل تفاوت دارد.",
+            "صورت‌حساب بانکی و گردش دفترکل را به تفکیک حساب و تاریخ بررسی کنید؛ کارمزد، تراکنش ثبت‌نشده یا ورود ناقص فایل را کنترل کنید.",
+            [{"metric": "account_differences", "value": diffs}],
+            "کاهش خطای گزارش نقدینگی و افزایش قابلیت اتکای مانده حساب‌ها.")
+    if liquidity_summary["unmatched_transactions"]:
+        add("unmatched_bank_transactions", "medium", "تکمیل تطبیق تراکنش‌های بانکی",
+            f'{liquidity_summary["unmatched_transactions"]} تراکنش واردشده هنوز به سند قطعی دفترکل تطبیق نشده‌اند.',
+            "تراکنش‌ها را بر اساس مبلغ، تاریخ و شرح بررسی و موارد معتبر را با سند حسابداری متناظر تطبیق دهید.",
+            [{"metric": "unmatched_transactions", "value": liquidity_summary["unmatched_transactions"]}],
+            "کامل‌تر شدن تطبیق بانکی و کاهش اقلام باز.")
+    projected_risks = [m for m in liquidity["projected_liquidity"]["months"] if m["risk"] in {"warning", "critical"}]
+    if projected_risks:
+        add("bank_aware_liquidity_risk", "high" if any(m["risk"] == "critical" for m in projected_risks) else "medium",
+            "برنامه‌ریزی نقدینگی با توجه به مانده دفترکل و تعهدات",
+            f'بر اساس مانده نقد دفترکل و فاکتورهای باز، در {len(projected_risks)} ماه آینده سطح هشدار نقدینگی دیده می‌شود.',
+            "تاریخ پرداخت‌های قابل مذاکره را بازبینی کنید، وصول مطالبات را جلو بیندازید و مانده حداقلی عملیاتی تعیین کنید.",
+            [{"metric": "risk_months", "value": [m["month"] for m in projected_risks]},
+             {"metric": "projected_closing_cash", "value": [m["projected_closing_cash"] for m in projected_risks]},
+             {"metric": "bank_unmatched_transactions", "value": liquidity_summary["unmatched_transactions"]}],
+            "کاهش احتمال کسری نقدینگی؛ نتیجه به تحقق وصول و پرداخت‌ها وابسته است.")
+    if liquidity_summary["accounts_with_stale_statement"]:
+        add("stale_bank_statement", "medium", "به‌روزرسانی صورت‌حساب‌های بانکی قدیمی",
+            f'{liquidity_summary["accounts_with_stale_statement"]} حساب، آخرین مانده واردشده قدیمی‌تر از ۴۵ روز است.',
+            "برای این حساب‌ها گردش جدید دریافت و وارد کنید؛ تصمیم نقدینگی را بر مبنای مانده قدیمی نگیرید.",
+            [{"metric": "stale_accounts", "value": liquidity_summary["accounts_with_stale_statement"]}])
+    if liquidity_summary["active_bank_accounts"] and not liquidity_summary["accounts_with_statement_balance"]:
+        add("bank_statement_freshness", "low", "به‌روزرسانی گردش حساب بانکی",
+            "حساب بانکی فعال وجود دارد اما در تراکنش‌های واردشده مانده صورت‌حساب قابل استخراج نیست.",
+            "فایل گردش حساب جدید را همراه ستون balance وارد کنید تا مقایسه مانده بانکی با دفترکل امکان‌پذیر شود.",
+            [{"metric": "active_bank_accounts", "value": liquidity_summary["active_bank_accounts"]}])
     recommendations.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}[x["priority"]])
     return {
         "company_id": str(company_id), "generated_on": date.today().isoformat(),
@@ -525,7 +723,10 @@ def business_financial_advisor(company_id: UUID, db: Db, user: CurrentUser):
                     "revenue": totals["revenue"], "expense": totals["expense"],
                     "operating_result": totals["operating_result"],
                     "receivables": arap["totals"]["receivables"],
-                    "payables": arap["totals"]["payables"]},
+                    "payables": arap["totals"]["payables"],
+                    "bank_statement_cash": liquidity_summary["statement_cash_total"],
+                    "unmatched_bank_transactions": liquidity_summary["unmatched_transactions"],
+                    "bank_balance_differences": liquidity_summary["accounts_with_balance_difference"]},
         "limitations": [
             "پیشنهادها مبتنی بر قواعد و داده‌های ثبت‌شده‌اند و جایگزین تصمیم مدیر یا مشاور مالی نیستند.",
             "داده‌های خارج از سیستم، بودجه، حقوق، مالیات و تعهدات ثبت‌نشده در تحلیل لحاظ نمی‌شوند.",

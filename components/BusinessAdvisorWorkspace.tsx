@@ -22,6 +22,7 @@ function Metric({ label, value, icon: Icon }: any) {
 export default function BusinessAdvisorWorkspace() {
   const [company, setCompany] = useState("");
   const [data, setData] = useState<AdvisorData | null>(null);
+  const [liquidity, setLiquidity] = useState<any>(null);
   const [scenario, setScenario] = useState<ScenarioData>(null);
   const [revenue, setRevenue] = useState("10");
   const [expense, setExpense] = useState("5");
@@ -35,8 +36,12 @@ export default function BusinessAdvisorWorkspace() {
       const me = await api("/api/v1/auth/me");
       if (!me.active_company_id) throw new Error("ابتدا یک شرکت فعال انتخاب کنید.");
       setCompany(me.active_company_id);
-      const result = await api(`/api/v1/companies/${me.active_company_id}/intelligence/advisor`);
+      const [result, liquidityResult] = await Promise.all([
+        api(`/api/v1/companies/${me.active_company_id}/intelligence/advisor`),
+        api(`/api/v1/companies/${me.active_company_id}/intelligence/liquidity-report?months=6`)
+      ]);
       setData(result);
+      setLiquidity(liquidityResult);
     } catch (e: any) { setError(e.message || "خطا"); }
     finally { setBusy(false); }
   }, []);
@@ -73,6 +78,33 @@ export default function BusinessAdvisorWorkspace() {
         <Metric label="نتیجه عملیاتی" value={data.summary.operating_result} icon={Wallet}/>
         <Metric label="مطالبات باز" value={data.summary.receivables} icon={ArrowUpLeft}/>
       </div>
+      {liquidity && <section className="rounded-2xl border border-[#e3e8f0] bg-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><div className="flex items-center gap-2 text-emerald-700"><Wallet size={18}/><span className="text-xs font-bold">PHASE 10.3 · LIQUIDITY INTELLIGENCE</span></div>
+            <h2 className="mt-2 font-bold text-[#263957]">گزارش جامع نقدینگی و داده‌های بانکی</h2>
+            <p className="mt-1 text-[10px] text-slate-500">ترکیب مانده دفترکل قطعی، آخرین مانده صورت‌حساب‌های واردشده و وضعیت تطبیق</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] text-slate-600">تا {liquidity.generated_on}</span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric label="مانده صورت‌حساب‌های واردشده" value={liquidity.summary.statement_cash_total ?? liquidity.summary.statement_cash_partial_total ?? 0} icon={Wallet}/>
+          <Metric label="مانده نقد دفترکل قطعی" value={liquidity.summary.posted_ledger_cash_total} icon={Activity}/>
+          <Metric label="تراکنش‌های تطبیق‌نشده" value={liquidity.summary.unmatched_transactions} icon={AlertTriangle}/>
+          <Metric label="حساب‌های دارای مغایرت مانده" value={liquidity.summary.accounts_with_balance_difference} icon={TrendingUp}/>
+        </div>
+        <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-right text-xs">
+          <thead className="bg-slate-50 text-slate-500"><tr>{["بانک / حساب","آخرین مانده صورت‌حساب","مانده دفترکل","اختلاف","تطبیق‌نشده","وضعیت"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead>
+          <tbody className="divide-y divide-slate-100">{liquidity.accounts.map((a:any)=><tr key={a.bank_account_id}>
+            <td className="p-3"><b>{a.display_name}</b><div className="mt-1 text-[10px] text-slate-500">{a.bank_name} · {a.masked_account}</div></td>
+            <td className="p-3">{a.statement_balance == null ? "داده موجود نیست" : fmt(a.statement_balance)}<div className="mt-1 text-[10px] text-slate-400">{a.statement_as_of || "—"}</div></td>
+            <td className="p-3">{a.ledger_balance == null ? "حساب نقد و معادل نقد نیست" : fmt(a.ledger_balance)}</td>
+            <td className="p-3">{a.balance_difference == null ? "—" : fmt(a.balance_difference)}</td>
+            <td className="p-3">{fmt(a.unmatched_transactions)}</td>
+            <td className="p-3"><span className={`rounded-full px-2 py-1 ${a.reconciliation_status==="balanced"?"bg-emerald-50 text-emerald-700":a.reconciliation_status==="difference"?"bg-red-50 text-red-700":"bg-amber-50 text-amber-700"}`}>{a.reconciliation_status==="balanced"?"متوازن":a.reconciliation_status==="difference"?"دارای اختلاف":a.reconciliation_status==="stale_statement"?"صورت‌حساب قدیمی":a.reconciliation_status==="ledger_account_not_cash_equivalent"?"حساب دفترکل نامعتبر":"نیازمند صورت‌حساب"}</span></td>
+          </tr>)}</tbody></table></div>
+        <div className="mt-4"><h3 className="text-xs font-bold text-[#263957]">پیش‌بینی مانده نقدینگی بر اساس فاکتورهای باز</h3><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[620px] text-right text-xs"><thead className="text-slate-500"><tr>{["ماه","مانده ابتدای ماه","وصول مورد انتظار","پرداخت مورد انتظار","مانده پایان ماه","ریسک"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{liquidity.projected_liquidity.months.map((m:any)=><tr key={m.month} className="border-t border-slate-100"><td className="p-2">{m.month}</td><td className="p-2">{fmt(m.opening_cash)}</td><td className="p-2">{fmt(m.expected_collections)}</td><td className="p-2">{fmt(m.expected_payments)}</td><td className="p-2 font-bold">{fmt(m.projected_closing_cash)}</td><td className="p-2">{m.risk==="critical"?"بحرانی":m.risk==="warning"?"هشدار":"عادی"}</td></tr>)}</tbody></table></div></div>
+        <div className="mt-4"><h3 className="text-xs font-bold text-[#263957]">روند گردش بانکی ماهانه</h3><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[620px] text-right text-xs"><thead className="text-slate-500"><tr>{["ماه","واریز","برداشت","خالص گردش","تعداد تراکنش"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{liquidity.monthly_bank_activity.map((m:any)=><tr key={m.month} className="border-t border-slate-100"><td className="p-2">{m.month}</td><td className="p-2">{fmt(m.bank_inflows)}</td><td className="p-2">{fmt(m.bank_outflows)}</td><td className="p-2">{fmt(m.net_bank_movement)}</td><td className="p-2">{fmt(m.transaction_count)}</td></tr>)}</tbody></table></div></div>
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-[10px] leading-5 text-amber-900">مانده صورت‌حساب از آخرین مانده واردشده در CSV استخراج می‌شود؛ اتصال زنده بانکی هنوز فعال نیست. گردش واردشده به‌تنهایی سند قطعی نیست و با مانده دفترکل جمع نمی‌شود.</p>
+      </section>}
       <section className="rounded-2xl border border-[#e3e8f0] bg-white p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold text-[#263957]">پیشنهادهای مدیریتی</h2><p className="mt-1 text-[10px] text-slate-500">بر اساس دفترکل قطعی، فاکتورهای باز و قواعد تحلیلی</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] text-emerald-700">{fmt(data.summary.count)} پیشنهاد</span></div>
         <div className="grid gap-3">
