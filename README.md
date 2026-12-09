@@ -127,3 +127,7 @@ All analytics are read-only and use posted journal entries and posted invoices/p
 ## Phase 9 — Production & Commercialization (v0.9.0)
 
 Operational hardening, request correlation/security headers, optional Prometheus process metrics, backup checksums, and a separate-database restore workflow are documented in `docs/PHASE9_PRODUCTION_COMMERCIALIZATION_FA.md`. Before commercial launch, complete the documented staging security review, load tests, restore drill, and legal/privacy readiness checks.
+
+
+## Phase 10.2 — Banking Hub
+See `docs/PHASE10_2_BANKING_HUB_FA.md`. Apply migrations with `alembic upgrade head`.

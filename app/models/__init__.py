@@ -19,3 +19,6 @@ __all__ += ["RAGDocument", "RAGChunk"]
 
 from app.models.document_intelligence import OCRDocument
 __all__ += ["OCRDocument"]
+
+from app.models.banking import BankAccount, BankTransaction
+__all__ += ["BankAccount", "BankTransaction"]
