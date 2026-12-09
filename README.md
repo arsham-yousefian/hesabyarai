@@ -122,3 +122,8 @@ The company-scoped intelligence API now includes:
 - `GET /api/v1/companies/{company_id}/intelligence/alerts`
 
 All analytics are read-only and use posted journal entries and posted invoices/payments. Cash projections are scenario estimates based on open posted invoice due dates and configurable collection/payment assumptions. See `docs/PHASE8_ADVANCED_FINANCIAL_INTELLIGENCE_FA.md`.
+
+
+## Phase 9 — Production & Commercialization (v0.9.0)
+
+Operational hardening, request correlation/security headers, optional Prometheus process metrics, backup checksums, and a separate-database restore workflow are documented in `docs/PHASE9_PRODUCTION_COMMERCIALIZATION_FA.md`. Before commercial launch, complete the documented staging security review, load tests, restore drill, and legal/privacy readiness checks.

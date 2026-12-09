@@ -1,6 +1,8 @@
 """Operational health, cross-origin request checks, and support references."""
 
 import logging
+from collections import defaultdict
+from threading import Lock
 from functools import lru_cache
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -24,6 +26,8 @@ from app.web.common import render
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
+_metrics_lock = Lock()
+_metrics = defaultdict(lambda: {"count": 0, "duration_ms": 0, "errors": 0})
 
 
 @lru_cache(maxsize=1)
@@ -132,18 +136,30 @@ async def observe(request, call_next):
                     status_code=500,
                 )
     elapsed = round((perf_counter() - started) * 1000)
+    route = request.scope.get("route")
+    route_pattern = getattr(route, "path", "unmatched")
+    method = request.method
+    with _metrics_lock:
+        metric = _metrics[(method, route_pattern, str(response.status_code // 100) + "xx")]
+        metric["count"] += 1
+        metric["duration_ms"] += elapsed
+        metric["errors"] += int(response.status_code >= 500)
     if response.status_code >= 500 or elapsed >= 2500:
-        route = request.scope.get("route")
-        route_pattern = getattr(route, "path", "unmatched")
         logger.warning(
-            "request_status id=%s route=%s status=%s duration_ms=%s",
-            request_id,
-            route_pattern,
-            response.status_code,
-            elapsed,
+            "request_status id=%s method=%s route=%s status=%s duration_ms=%s",
+            request_id, method, route_pattern, response.status_code, elapsed,
+        )
+    else:
+        logger.info(
+            "request_complete id=%s method=%s route=%s status=%s duration_ms=%s",
+            request_id, method, route_pattern, response.status_code, elapsed,
         )
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Referrer-Policy"] = (
         "no-referrer" if request.url.path == "/reset-password" else "same-origin"
     )
@@ -189,3 +205,29 @@ async def handled_validation_problem(request, exc):
         422,
         "نشانی یا یکی از مقادیر فرم معتبر نیست. از منوی سامانه مسیر درست را باز کنید.",
     )
+
+
+@router.get("/metrics", include_in_schema=False)
+def metrics():
+    """Low-cardinality process metrics; disabled unless explicitly enabled."""
+    from fastapi import HTTPException
+    from fastapi.responses import PlainTextResponse
+    if not settings.metrics_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    lines = [
+        "# HELP hesabyar_http_requests_total Total HTTP requests by route and status class.",
+        "# TYPE hesabyar_http_requests_total counter",
+        "# HELP hesabyar_http_request_duration_ms_total Cumulative request duration in milliseconds.",
+        "# TYPE hesabyar_http_request_duration_ms_total counter",
+        "# HELP hesabyar_http_errors_total HTTP 5xx responses.",
+        "# TYPE hesabyar_http_errors_total counter",
+    ]
+    with _metrics_lock:
+        snapshot = list(_metrics.items())
+    for (method, route, status), values in snapshot:
+        # Route templates, not raw paths, prevent ID/cardinality leakage.
+        labels = f'method="{method}",route="{route}",status="{status}"'
+        lines.append(f"hesabyar_http_requests_total{{{labels}}} {values['count']}")
+        lines.append(f"hesabyar_http_request_duration_ms_total{{{labels}}} {values['duration_ms']}")
+        lines.append(f"hesabyar_http_errors_total{{{labels}}} {values['errors']}")
+    return PlainTextResponse("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")

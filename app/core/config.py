@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_implicit_tls: bool = False
     support_email: str = ""
+    metrics_enabled: bool = False
 
     @property
     def mail_enabled(self):

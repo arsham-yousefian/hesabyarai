@@ -5,6 +5,7 @@ No backup path is silently replaced. A failed backup aborts the upgrade prefligh
 """
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -100,6 +101,10 @@ def backup(destination: Path) -> Path:
         with target.open("rb") as stream:
             if stream.read(5) != b"PGDMP":
                 raise RuntimeError("The backup is not a PostgreSQL custom archive.")
+        checksum = hashlib.sha256(target.read_bytes()).hexdigest()
+        checksum_path = target.with_suffix(target.suffix + ".sha256")
+        checksum_path.write_text(f"{checksum}  {target.name}\n", encoding="ascii")
+        os.chmod(checksum_path, 0o600)
     except Exception:
         target.unlink(missing_ok=True)
         raise
@@ -240,6 +245,7 @@ def main():
     parser.add_argument("--directory", type=Path, default=Path("backups"))
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--target-database")
+    parser.add_argument("--keep", type=int, default=30, help="Keep newest N verified dumps when pruning")
     args = parser.parse_args()
     try:
         if args.command == "backup":

@@ -3,6 +3,9 @@ services:
   db:
     image: postgres:16-bookworm
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     environment:
       POSTGRES_DB: hesabyar
       POSTGRES_USER: hesabyar
@@ -18,6 +21,9 @@ services:
   app:
     build: .
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -34,6 +40,9 @@ services:
   proxy:
     image: caddy:2
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     environment:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the HTTPS site origin}
     depends_on:
