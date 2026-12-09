@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.api.routes.financial import access
-from app.models.accounting import Account, JournalEntry, JournalLine
+from app.models.accounting import Account, JournalEntry, JournalLine, Contact
 from app.models.financial_intelligence import RAGDocument, RAGChunk
-from app.models.finance import BankMovement
+from app.models.finance import BankMovement, Invoice, Payment
 from app.models.identity import User
 
 router = APIRouter(prefix="/api/v1/companies/{company_id}/intelligence", tags=["Financial Intelligence"])
@@ -181,3 +181,253 @@ def financial_anomalies(company_id: UUID, months: int = Query(default=12, ge=3, 
     return {"company_id":str(company_id),"basis":"posted_only_plus_unmatched_bank_feed",
         "anomalies":anomalies,"count":len(anomalies),
         "limitations":["این‌ها هشدارهای قاعده‌محورند، نه اثبات تقلب یا اشتباه.","برای تشخیص آماری هزینه، حداقل چهار ماه دارای مبلغ مثبت لازم است."]}
+
+
+def _open_invoices(db, company_id):
+    """Return posted invoices net of posted payments, scoped to one tenant."""
+    paid = (select(Payment.company_id.label("company_id"),
+                   Payment.invoice_id.label("invoice_id"),
+                   func.coalesce(func.sum(Payment.amount), 0).label("paid"))
+            .join(JournalEntry, and_(JournalEntry.company_id == Payment.company_id,
+                                     JournalEntry.id == Payment.journal_id))
+            .where(Payment.company_id == company_id, JournalEntry.status == "posted")
+            .group_by(Payment.company_id, Payment.invoice_id).subquery())
+    rows = db.execute(select(
+        Invoice.id, Invoice.direction, Invoice.number, Invoice.contact_id,
+        Contact.name.label("contact_name"), Invoice.issued_on, Invoice.due_date,
+        Invoice.amount, Invoice.tax, Invoice.discount,
+        func.coalesce(paid.c.paid, 0).label("paid")
+    ).join(Contact, and_(Contact.company_id == Invoice.company_id,
+                         Contact.id == Invoice.contact_id))
+      .join(JournalEntry, and_(JournalEntry.company_id == Invoice.company_id,
+                              JournalEntry.id == Invoice.journal_id))
+      .outerjoin(paid, and_(paid.c.company_id == Invoice.company_id,
+                            paid.c.invoice_id == Invoice.id))
+      .where(Invoice.company_id == company_id, JournalEntry.status == "posted")
+      .order_by(Invoice.due_date.asc())).all()
+    result = []
+    for r in rows:
+        gross = int(r.amount) + int(r.tax) - int(r.discount)
+        balance = max(0, gross - int(r.paid))
+        if balance:
+            result.append({
+                "invoice_id": str(r.id), "direction": r.direction,
+                "number": r.number, "contact_id": str(r.contact_id),
+                "contact": r.contact_name, "issued_on": r.issued_on.isoformat(),
+                "due_date": r.due_date.isoformat(), "gross": gross,
+                "paid": int(r.paid), "outstanding": balance,
+            })
+    return result
+
+
+def _cash_position(db, company_id):
+    rows = db.execute(select(
+        Account.id, Account.code, Account.name, Account.normal_balance,
+        func.coalesce(func.sum(JournalLine.debit), 0).label("debit"),
+        func.coalesce(func.sum(JournalLine.credit), 0).label("credit")
+    ).join(JournalLine, and_(JournalLine.company_id == Account.company_id,
+                             JournalLine.account_id == Account.id))
+      .join(JournalEntry, and_(JournalEntry.company_id == JournalLine.company_id,
+                               JournalEntry.id == JournalLine.journal_entry_id))
+      .where(Account.company_id == company_id, Account.is_cash_equivalent.is_(True),
+             JournalEntry.status == "posted")
+      .group_by(Account.id, Account.code, Account.name, Account.normal_balance)).all()
+    total = 0
+    accounts = []
+    for r in rows:
+        balance = int(r.debit) - int(r.credit) if r.normal_balance == "debit" else int(r.credit) - int(r.debit)
+        total += balance
+        accounts.append({"account_id": str(r.id), "code": r.code,
+                         "account": r.name, "balance": balance})
+    return total, accounts
+
+
+@router.get("/cash-forecast")
+def cash_forecast(company_id: UUID, months: int = Query(default=6, ge=1, le=12),
+                  collection_rate: float = Query(default=0.85, ge=0, le=1),
+                  payment_rate: float = Query(default=0.95, ge=0, le=1),
+                  db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    access(db, company_id, user)
+    from datetime import date as Date
+    today = Date.today()
+    opening, cash_accounts = _cash_position(db, company_id)
+    invoices = _open_invoices(db, company_id)
+    buckets = []
+    for offset in range(months):
+        month_index = today.year * 12 + today.month - 1 + offset
+        year, month0 = divmod(month_index, 12)
+        month_start = Date(year, month0 + 1, 1)
+        next_index = month_index + 1
+        ny, nm0 = divmod(next_index, 12)
+        month_end = Date(ny, nm0 + 1, 1)
+        inflows = sum(round(x["outstanding"] * collection_rate) for x in invoices
+                      if x["direction"] == "sale"
+                      and Date.fromisoformat(x["due_date"]) < month_end
+                      and (Date.fromisoformat(x["due_date"]) >= month_start or offset == 0))
+        outflows = sum(round(x["outstanding"] * payment_rate) for x in invoices
+                       if x["direction"] == "purchase"
+                       and Date.fromisoformat(x["due_date"]) < month_end
+                       and (Date.fromisoformat(x["due_date"]) >= month_start or offset == 0))
+        net = inflows - outflows
+        buckets.append({"month": month_start.strftime("%Y-%m"), "opening_cash": opening if offset == 0 else None,
+                        "expected_collections": inflows, "expected_payments": outflows,
+                        "net_scheduled_flow": net})
+    running = opening
+    for item in buckets:
+        item["opening_cash"] = running
+        running += item["net_scheduled_flow"]
+        item["projected_closing_cash"] = running
+        item["risk"] = "critical" if running < 0 else ("warning" if running < opening * 0.25 else "normal")
+    return {"company_id": str(company_id), "basis": "posted_cash_balances_plus_open_posted_invoices",
+            "currency_unit": "base_currency_unit", "opening_cash": opening,
+            "cash_accounts": cash_accounts, "months": buckets,
+            "assumptions": {"collection_rate": collection_rate, "payment_rate": payment_rate,
+                "invoice_basis": "posted invoices less posted payments",
+                "scope": "known invoice due dates only; payroll, taxes, recurring costs and unbilled sales are not forecast"},
+            "limitations": ["این خروجی سناریوی جریان نقدی مبتنی بر فاکتورهای ثبت‌شده است، نه پیش‌بینی کامل بودجه نقدی.",
+                "درصد وصول و پرداخت فرض کاربر است و باید با سابقه شرکت تنظیم شود."]}
+
+
+@router.get("/receivables-payables")
+def receivables_payables(company_id: UUID, db: Session = Depends(get_db),
+                         user: User = Depends(get_current_user)):
+    access(db, company_id, user)
+    from datetime import date as Date
+    today = Date.today()
+    invoices = _open_invoices(db, company_id)
+    summaries = {}
+    details = []
+    for item in invoices:
+        days = (today - Date.fromisoformat(item["due_date"])).days
+        overdue = max(0, days)
+        item["days_overdue"] = overdue
+        item["aging_bucket"] = ("overdue_90_plus" if overdue > 90 else
+            "overdue_31_90" if overdue > 30 else "overdue_1_30" if overdue > 0 else "not_due")
+        key = (item["direction"], item["contact_id"], item["contact"])
+        row = summaries.setdefault(key, {"direction": item["direction"], "contact_id": item["contact_id"],
+            "contact": item["contact"], "invoice_count": 0, "outstanding": 0, "overdue": 0})
+        row["invoice_count"] += 1
+        row["outstanding"] += item["outstanding"]
+        if overdue: row["overdue"] += item["outstanding"]
+        details.append(item)
+    by_party = sorted(summaries.values(), key=lambda x: x["outstanding"], reverse=True)
+    total_ar = sum(x["outstanding"] for x in by_party if x["direction"] == "sale")
+    total_ap = sum(x["outstanding"] for x in by_party if x["direction"] == "purchase")
+    aging = {k: {"receivables": 0, "payables": 0} for k in
+             ["not_due", "overdue_1_30", "overdue_31_90", "overdue_90_plus"]}
+    for item in details:
+        side = "receivables" if item["direction"] == "sale" else "payables"
+        aging[item["aging_bucket"]][side] += item["outstanding"]
+    return {"company_id": str(company_id), "basis": "posted_invoices_less_posted_payments",
+        "totals": {"receivables": total_ar, "payables": total_ap, "net_position": total_ar-total_ap},
+        "aging": aging, "by_contact": by_party, "invoices": details[:500],
+        "currency_unit": "base_currency_unit"}
+
+
+@router.get("/performance")
+def financial_performance(company_id: UUID, months: int = Query(default=12, ge=3, le=36),
+                           db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    access(db, company_id, user)
+    from datetime import date as Date
+    today = Date.today()
+    first_month = today.year * 12 + today.month - 1 - (months - 1)
+    keys = []
+    for i in range(months):
+        y, m0 = divmod(first_month + i, 12)
+        keys.append(f"{y:04d}-{m0+1:02d}")
+    agg = defaultdict(lambda: {"revenue": 0, "expense": 0})
+    rows = db.execute(select(
+        func.to_char(func.date_trunc("month", JournalEntry.entry_date), "YYYY-MM").label("month"),
+        Account.account_type,
+        func.coalesce(func.sum(JournalLine.debit), 0).label("debit"),
+        func.coalesce(func.sum(JournalLine.credit), 0).label("credit")
+    ).join(JournalLine, and_(JournalLine.company_id == JournalEntry.company_id,
+                             JournalLine.journal_entry_id == JournalEntry.id))
+      .join(Account, and_(Account.company_id == JournalLine.company_id,
+                          Account.id == JournalLine.account_id))
+      .where(JournalEntry.company_id == company_id, JournalEntry.status == "posted",
+             JournalEntry.entry_date >= Date(int(keys[0][:4]), int(keys[0][5:]), 1))
+      .group_by("month", Account.account_type)).all()
+    for r in rows:
+        if r.account_type == "revenue": agg[r.month]["revenue"] += int(r.credit)-int(r.debit)
+        elif r.account_type == "expense": agg[r.month]["expense"] += int(r.debit)-int(r.credit)
+    series = []
+    for key in keys:
+        revenue, expense = agg[key]["revenue"], agg[key]["expense"]
+        profit = revenue - expense
+        series.append({"month": key, "revenue": revenue, "expense": expense,
+            "gross_operating_result": profit,
+            "profit_margin_percent": round(profit/revenue*100, 2) if revenue > 0 else None})
+    total_revenue = sum(x["revenue"] for x in series)
+    total_expense = sum(x["expense"] for x in series)
+    total_profit = total_revenue - total_expense
+    active = [x for x in series if x["revenue"] or x["expense"]]
+    first_active = active[0] if active else None
+    last_active = active[-1] if active else None
+    change = None
+    if first_active and last_active and first_active is not last_active and first_active["revenue"]:
+        change = round((last_active["revenue"]-first_active["revenue"])/first_active["revenue"]*100, 2)
+    return {"company_id": str(company_id), "basis": "posted_journal_entries_only",
+        "currency_unit": "base_currency_unit", "months": months,
+        "totals": {"revenue": total_revenue, "expense": total_expense,
+                   "operating_result": total_profit,
+                   "profit_margin_percent": round(total_profit/total_revenue*100, 2) if total_revenue else None,
+                   "revenue_change_first_to_last_percent": change},
+        "series": series,
+        "method": "account_type aggregation of posted journal lines; not a statutory gross-margin calculation"}
+
+
+@router.get("/alerts")
+def financial_alerts(company_id: UUID, db: Session = Depends(get_db),
+                     user: User = Depends(get_current_user)):
+    access(db, company_id, user)
+    from datetime import date as Date, timedelta
+    today = Date.today()
+    invoices = _open_invoices(db, company_id)
+    alerts = []
+    ar = [x for x in invoices if x["direction"] == "sale"]
+    ap = [x for x in invoices if x["direction"] == "purchase"]
+    overdue_ar = [x for x in ar if Date.fromisoformat(x["due_date"]) < today]
+    overdue_ap = [x for x in ap if Date.fromisoformat(x["due_date"]) < today]
+    for side, rows in [("receivable", overdue_ar), ("payable", overdue_ap)]:
+        for item in rows:
+            days = (today-Date.fromisoformat(item["due_date"])).days
+            alerts.append({"type": f"overdue_{side}", "severity": "high" if days > 30 else "medium",
+                "title": f"فاکتور {'دریافتنی' if side == 'receivable' else 'پرداختنی'} سررسیدگذشته",
+                "description": f"{item['contact']} — فاکتور {item['number']}، {days} روز تأخیر",
+                "amount": item["outstanding"], "reference": item["invoice_id"]})
+    ar_total = sum(x["outstanding"] for x in ar)
+    party_totals = defaultdict(int)
+    for item in ar: party_totals[item["contact"]] += item["outstanding"]
+    if ar_total and party_totals:
+        name, amount = max(party_totals.items(), key=lambda x:x[1])
+        share = amount/ar_total*100
+        if share >= 40:
+            alerts.append({"type":"receivable_concentration","severity":"medium",
+                "title":"تمرکز بالای مطالبات روی یک مشتری",
+                "description":f"{name} حدود {share:.1f}% از مطالبات باز را تشکیل می‌دهد.",
+                "amount":amount,"reference":None})
+    cash, _ = _cash_position(db, company_id)
+    next_30_ar = sum(x["outstanding"] for x in ar if Date.fromisoformat(x["due_date"]) <= today+timedelta(days=30))
+    next_30_ap = sum(x["outstanding"] for x in ap if Date.fromisoformat(x["due_date"]) <= today+timedelta(days=30))
+    if cash + next_30_ar*0.85 - next_30_ap*0.95 < 0:
+        alerts.append({"type":"near_term_cash_risk","severity":"high",
+            "title":"ریسک کسری نقدینگی در ۳۰ روز آینده",
+            "description":"با فرض وصول ۸۵٪ مطالبات و پرداخت ۹۵٪ بدهی‌های سررسیدشونده، مانده نقدی ممکن است منفی شود.",
+            "amount":cash+round(next_30_ar*0.85)-round(next_30_ap*0.95),"reference":None})
+    # Compare latest two complete month buckets from posted ledger.
+    performance = financial_performance(company_id, 6, db, user)
+    series = performance["series"]
+    nonempty = [x for x in series if x["revenue"] or x["expense"]]
+    if len(nonempty) >= 2:
+        prev, latest = nonempty[-2], nonempty[-1]
+        if prev["revenue"] > 0 and latest["revenue"] < prev["revenue"]*0.8:
+            alerts.append({"type":"revenue_decline","severity":"medium",
+                "title":"کاهش محسوس درآمد ثبت‌شده",
+                "description":f"درآمد ماه {latest['month']} نسبت به {prev['month']} بیش از ۲۰٪ کاهش داشته است.",
+                "amount":latest["revenue"],"reference":None})
+    return {"company_id":str(company_id),"generated_on":today.isoformat(),
+        "count":len(alerts),"alerts":alerts,
+        "basis":"deterministic_rules_on_posted_ledger_and_open_invoices",
+        "limitations":["هشدارها ابزار غربالگری‌اند و جایگزین بررسی حسابدار نیستند.",
+            "فاکتورهای ثبت‌نشده یا گردش‌های خارج از سیستم در محاسبات دیده نمی‌شوند."]}

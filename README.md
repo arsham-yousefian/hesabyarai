@@ -112,3 +112,13 @@ python -m pytest -q
 
 ## Phase 7 — OCR & Document Intelligence
 See `docs/PHASE7_OCR_DOCUMENT_INTELLIGENCE_FA.md`. Image intake, OCR extraction, company-scoped review, audit logging, and human-approved journal draft creation are available. Install Tesseract with Persian and English language packs for OCR.
+
+
+## Phase 8 — Advanced Financial Intelligence
+The company-scoped intelligence API now includes:
+- `GET /api/v1/companies/{company_id}/intelligence/cash-forecast`
+- `GET /api/v1/companies/{company_id}/intelligence/receivables-payables`
+- `GET /api/v1/companies/{company_id}/intelligence/performance`
+- `GET /api/v1/companies/{company_id}/intelligence/alerts`
+
+All analytics are read-only and use posted journal entries and posted invoices/payments. Cash projections are scenario estimates based on open posted invoice due dates and configurable collection/payment assumptions. See `docs/PHASE8_ADVANCED_FINANCIAL_INTELLIGENCE_FA.md`.
