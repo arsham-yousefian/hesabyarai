@@ -431,3 +431,151 @@ def financial_alerts(company_id: UUID, db: Session = Depends(get_db),
         "basis":"deterministic_rules_on_posted_ledger_and_open_invoices",
         "limitations":["هشدارها ابزار غربالگری‌اند و جایگزین بررسی حسابدار نیستند.",
             "فاکتورهای ثبت‌نشده یا گردش‌های خارج از سیستم در محاسبات دیده نمی‌شوند."]}
+
+
+# ---------------------------------------------------------------------------
+# Phase 10.1 — Business & Financial Advisor
+# Deterministic calculations are performed by the backend. AI may explain these
+# findings, but it is not allowed to invent financial figures or execute actions.
+# ---------------------------------------------------------------------------
+class ScenarioIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    months: int = Field(default=6, ge=1, le=12)
+    revenue_growth_percent: float = Field(default=0, ge=-90, le=300)
+    expense_growth_percent: float = Field(default=0, ge=-90, le=300)
+    collection_rate: float = Field(default=0.85, ge=0, le=1)
+    payment_rate: float = Field(default=0.95, ge=0, le=1)
+
+
+@router.get("/advisor")
+def business_financial_advisor(company_id: UUID, db: Db, user: CurrentUser):
+    """Return evidence-backed, rule-based recommendations for the active company."""
+    access(db, company_id, user)
+    perf = financial_performance(company_id, 12, db, user)
+    arap = receivables_payables(company_id, db, user)
+    alerts_data = financial_alerts(company_id, db, user)
+    forecast = cash_forecast(company_id, 6, 0.85, 0.95, db, user)
+    totals = perf["totals"]
+    recommendations = []
+
+    def add(code, priority, title, finding, action, evidence, impact="قابل برآورد پس از بررسی داده‌های تکمیلی"):
+        recommendations.append({
+            "id": code, "priority": priority, "title": title,
+            "finding": finding, "recommended_action": action,
+            "evidence": evidence, "estimated_impact": impact,
+            "confidence": "medium" if evidence else "low",
+            "requires_approval": True,
+        })
+
+    overdue_receivables = sum(row["outstanding"] for row in arap["invoices"]
+        if row["direction"] == "sale" and row["days_overdue"] > 0)
+    if overdue_receivables:
+        add("collections", "high", "برنامه پیگیری مطالبات سررسیدگذشته",
+            f"{overdue_receivables:,} واحد پولی از مطالبات شرکت سررسید گذشته است.",
+            "مطالبات را بر اساس مبلغ و مدت تأخیر اولویت‌بندی کنید؛ برای مبالغ بزرگ برنامه تماس و زمان‌بندی تسویه تعیین کنید.",
+            [{"metric": "overdue_receivables", "value": overdue_receivables}],
+            "بهبود نقدینگی از مسیر تسریع وصول؛ مقدار دقیق وابسته به نرخ وصول است.")
+    if totals["revenue"] > 0 and totals["expense"] > totals["revenue"]:
+        add("cost_control", "high", "بازبینی ساختار هزینه‌ها",
+            "هزینه‌های ثبت‌شده در بازه تحلیل از درآمد ثبت‌شده بیشتر است.",
+            "هزینه‌ها را به ثابت/متغیر و ضروری/قابل‌تعویق تفکیک کنید و برای سه گروه پرهزینه برنامه کنترل تعریف کنید.",
+            [{"metric": "revenue", "value": totals["revenue"]},
+             {"metric": "expense", "value": totals["expense"]},
+             {"metric": "operating_result", "value": totals["operating_result"]}])
+    if totals.get("profit_margin_percent") is not None and 0 <= totals["profit_margin_percent"] < 10:
+        add("margin_review", "medium", "بررسی حاشیه سود",
+            f"حاشیه نتیجه عملیاتی ثبت‌شده {totals['profit_margin_percent']}٪ است.",
+            "قیمت‌گذاری، تخفیف‌ها، هزینه تأمین و هزینه ارائه خدمت را به تفکیک محصول/قرارداد بررسی کنید.",
+            [{"metric": "profit_margin_percent", "value": totals["profit_margin_percent"]}],
+            "افزایش حاشیه سود؛ مقدار نیازمند تحلیل بهای تمام‌شده و قیمت فروش است.")
+    concentration = next((a for a in alerts_data["alerts"] if a["type"] == "receivable_concentration"), None)
+    if concentration:
+        add("customer_concentration", "medium", "کاهش تمرکز مطالبات روی مشتری",
+            concentration["description"],
+            "سقف اعتبار مشتریان بزرگ را بازبینی کنید و برای قراردادهای جدید پیش‌پرداخت یا پرداخت مرحله‌ای در نظر بگیرید.",
+            [{"metric": "largest_customer_receivable", "value": concentration.get("amount")}])
+    if any(x["risk"] in {"warning", "critical"} for x in forecast["months"]):
+        risky = [x for x in forecast["months"] if x["risk"] in {"warning", "critical"}]
+        add("cash_buffer", "high" if any(x["risk"] == "critical" for x in risky) else "medium",
+            "تقویت ذخیره نقدینگی",
+            "سناریوی فعلی جریان نقدی در بخشی از دوره با سطح هشدار یا کسری مواجه می‌شود.",
+            "پرداخت‌های غیرضروری را زمان‌بندی مجدد کنید، وصول مطالبات را جلو بیندازید و حداقل مانده نقدی هدف تعیین کنید.",
+            [{"metric": "risky_months", "value": [x["month"] for x in risky]},
+             {"metric": "projected_closing_cash", "value": [x["projected_closing_cash"] for x in risky]}])
+    decline = next((a for a in alerts_data["alerts"] if a["type"] == "revenue_decline"), None)
+    if decline:
+        add("revenue_decline", "medium", "بررسی افت درآمد",
+            decline["description"],
+            "افت را به تفکیک مشتری، محصول/خدمت و کانال فروش بررسی کنید و برای فرصت‌های ازدست‌رفته برنامه بازفعال‌سازی بچینید.",
+            [{"metric": "latest_month_revenue", "value": decline.get("amount")}])
+    if not recommendations:
+        add("data_quality", "low", "تکمیل داده برای پیشنهادهای دقیق‌تر",
+            "با داده‌های قطعی موجود، هشدار پرریسک مشخصی شناسایی نشد.",
+            "ثبت منظم فاکتورها، هزینه‌ها، سررسیدها و تفکیک درآمد/هزینه به محصول یا پروژه را ادامه دهید.",
+            [{"metric": "posted_revenue", "value": totals["revenue"]},
+             {"metric": "posted_expense", "value": totals["expense"]}],
+            "کیفیت تحلیل و قابلیت سناریوسازی بهبود می‌یابد.")
+    recommendations.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}[x["priority"]])
+    return {
+        "company_id": str(company_id), "generated_on": date.today().isoformat(),
+        "basis": "posted_journal_entries_open_invoices_and_rule_based_alerts",
+        "recommendations": recommendations,
+        "summary": {"count": len(recommendations),
+                    "high_priority": sum(x["priority"] == "high" for x in recommendations),
+                    "revenue": totals["revenue"], "expense": totals["expense"],
+                    "operating_result": totals["operating_result"],
+                    "receivables": arap["totals"]["receivables"],
+                    "payables": arap["totals"]["payables"]},
+        "limitations": [
+            "پیشنهادها مبتنی بر قواعد و داده‌های ثبت‌شده‌اند و جایگزین تصمیم مدیر یا مشاور مالی نیستند.",
+            "داده‌های خارج از سیستم، بودجه، حقوق، مالیات و تعهدات ثبت‌نشده در تحلیل لحاظ نمی‌شوند.",
+            "اثر مالی پیشنهادها تضمین‌شده نیست و قبل از اجرا باید توسط کاربر بررسی شود."
+        ]
+    }
+
+
+@router.post("/scenario")
+def business_scenario(company_id: UUID, payload: ScenarioIn, db: Db, user: CurrentUser):
+    """Compare a transparent what-if scenario with the posted-ledger baseline."""
+    access(db, company_id, user)
+    perf = financial_performance(company_id, max(3, min(36, payload.months)), db, user)
+    base_rev = int(perf["totals"]["revenue"])
+    base_exp = int(perf["totals"]["expense"])
+    rev_factor = 1 + payload.revenue_growth_percent / 100
+    exp_factor = 1 + payload.expense_growth_percent / 100
+    scenario_rev = round(base_rev * rev_factor)
+    scenario_exp = round(base_exp * exp_factor)
+    base_result = base_rev - base_exp
+    scenario_result = scenario_rev - scenario_exp
+    forecast = cash_forecast(company_id, payload.months, payload.collection_rate,
+                             payload.payment_rate, db, user)
+    opening = int(forecast["opening_cash"])
+    months = []
+    running = opening
+    for item in forecast["months"]:
+        # Apply growth assumptions to known invoice flows only; no unbilled
+        # revenue or non-invoice operating costs are fabricated.
+        inflows = round(item["expected_collections"] * rev_factor)
+        outflows = round(item["expected_payments"] * exp_factor)
+        net = inflows - outflows
+        running += net
+        months.append({"month": item["month"], "expected_collections": inflows,
+                       "expected_payments": outflows, "net_flow": net,
+                       "projected_closing_cash": running,
+                       "risk": "critical" if running < 0 else
+                               "warning" if running < opening * 0.25 else "normal"})
+    return {
+        "company_id": str(company_id), "scenario": payload.model_dump(),
+        "baseline": {"revenue": base_rev, "expense": base_exp,
+                     "operating_result": base_result},
+        "projected": {"revenue": scenario_rev, "expense": scenario_exp,
+                      "operating_result": scenario_result,
+                      "result_change": scenario_result - base_result},
+        "cash_flow": {"opening_cash": opening, "months": months},
+        "method": "scenario multipliers applied to posted-ledger totals and known posted-invoice cash flows",
+        "limitations": [
+            "درصد رشد درآمد و هزینه فرض کاربر است، نه پیش‌بینی مدل آماری.",
+            "تغییر جریان نقدی فقط روی وصول/پرداخت فاکتورهای ثبت‌شده اعمال می‌شود.",
+            "حقوق، مالیات، هزینه‌های تکرارشونده، فروش ثبت‌نشده و سرمایه‌گذاری خارج از سیستم لحاظ نشده‌اند."
+        ]
+    }

@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpLeft, Bell, Bot, Building2,
+  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpLeft, Bell, Bot, BriefcaseBusiness, Building2,
   CalendarDays, ChevronDown, FilePlus2, FileText, Landmark, LayoutDashboard,
   Menu, ReceiptText, Settings2, ShieldCheck, Sparkles, Users, X
 } from "lucide-react";
@@ -26,6 +26,7 @@ const groups: NavGroup[] = [
   { title: "مدیریت و تحلیل", items: [
     { label: "گزارش‌های مالی", href: "/reports", icon: Activity },
     { label: "مشتریان و اشخاص", href: "/people", icon: Users },
+    { label: "مشاور مالی و کسب‌وکار", href: "/advisor", icon: BriefcaseBusiness, special: true },
     { label: "دستیار هوشمند", href: "/assistant", icon: Bot, special: true },
   ]},
   { title: "سیستم", items: [{ label: "تنظیمات", href: "/settings", icon: Settings2 }, { label: "اعضا و دسترسی‌ها", href: "/settings/team", icon: Users }, { label: "امنیت و نشست‌ها", href: "/settings/security", icon: ShieldCheck }] },

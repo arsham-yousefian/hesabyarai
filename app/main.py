@@ -15,7 +15,7 @@ from app.web.operations_status import (
 from app.web.operations_status import router as status_router
 from app.web.preview import router as preview_router
 
-app = FastAPI(title=settings.app_name, version="0.9.0")
+app = FastAPI(title=settings.app_name, version="0.10.0")
 app.middleware("http")(observe)
 app.add_exception_handler(StarletteHTTPException, handled_http_problem)
 app.add_exception_handler(RequestValidationError, handled_validation_problem)
@@ -34,7 +34,7 @@ app.mount("/static", static_files, name="static")
 
 @app.get("/health", tags=["Health"])
 def health():
-    return {"status": "ok", "service": "hesabyar-ai-backend", "version": "0.9.0"}
+    return {"status": "ok", "service": "hesabyar-ai-backend", "version": "0.10.0"}
 
 
 app.include_router(preview_router)
