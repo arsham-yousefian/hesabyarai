@@ -13,3 +13,9 @@ from app.models.identity import AuthRequestLimit, PasswordReset
 from app.models.data_migration import MigrationReceipt
 
 __all__ += ["AuthRequestLimit", "PasswordReset", "MigrationReceipt"]
+
+from app.models.financial_intelligence import RAGDocument, RAGChunk
+__all__ += ["RAGDocument", "RAGChunk"]
+
+from app.models.document_intelligence import OCRDocument
+__all__ += ["OCRDocument"]

@@ -1,6 +1,6 @@
-# حساب‌یار AI — نسخهٔ ۰٫۵٫۱
+# حساب‌یار AI — نسخهٔ ۰٫۶٫۰
 
-[راهنمای مرحله‌های ۳ و ۴](docs/PHASE34_RELEASE_FA.md) · [Phase 5.1](docs/PHASE5.1_AGENT_EXECUTION_SECURITY.md) · [استقرار، پشتیبان و بازیابی](docs/DEPLOYMENT_FA.md)
+[راهنمای مرحله‌های ۳ و ۴](docs/PHASE34_RELEASE_FA.md) · [Phase 5.1](docs/PHASE5.1_AGENT_EXECUTION_SECURITY.md) · [Phase 6](docs/PHASE6_RAG_FINANCIAL_INTELLIGENCE_FA.md) · [استقرار، پشتیبان و بازیابی](docs/DEPLOYMENT_FA.md)
 
 هویت بصری رسمی سرمه‌ای و زمردی، نشان TechnoTek و نمایش فارسی راست‌به‌چپ روی رابط پایتون و Next.js اعمال شده است. اصلاحیه‌های ورود دمو و پردازش مبالغ دستیار نیز در این بسته قرار دارند. [جزئیات طراحی و بررسی‌ها](docs/BRAND_NAVY_EMERALD_FA.md).
 
@@ -20,6 +20,14 @@
 پیش از ارتقای یک دیتابیس قدیمی، اجراکننده پشتیبان باینری می‌گیرد. شکست پشتیبان‌گیری، مهاجرت را متوقف می‌کند. دیتابیس خارجی به ابزار `pg_dump` سازگار روی PATH نیاز دارد. فایل‌های پشتیبان در پوشهٔ `backups` قرار می‌گیرند؛ این پوشه را جدا از پروژه نگه‌داری کنید.
 
 [راهنمای اجرای ویندوز و ارتقا](docs/RUN_WINDOWS_FA.md) · [راهنمای کامل مرحله‌های ۱ و ۲](docs/PHASE12_LEDGER_030_FA.md) · [گزارش اعتبارسنجی](docs/VALIDATION_030_FA.md)
+
+## Phase 6 — RAG و هوشمندی مالی
+
+- پایگاه دانش اسناد شرکت با chunking، hash deduplication و جست‌وجوی مستند و ارجاع‌پذیر.
+- تحلیل ماهانه درآمد، هزینه و سود خالص بر اساس اسناد قطعی.
+- هشدار جهش غیرعادی هزینه با قاعده median/MAD و فهرست گردش‌های بانکی تطبیق‌نشده.
+- جداسازی کامل داده‌های اسناد و قطعات بر اساس شرکت.
+- جزئیات API و محدودیت‌ها در `docs/PHASE6_RAG_FINANCIAL_INTELLIGENCE_FA.md`.
 
 ## امکانات این نسخه
 
@@ -100,3 +108,7 @@ python -m pytest -q
 - مهاجرت جدید: `0009_ai_agent_execution` (پس از `0008_release_workflows`).
 
 این فاز فقط اجرای امن پیش‌نویس سند روزنامه را پیاده‌سازی می‌کند؛ فاکتور، پرداخت، بانک و اجرای SQL آزاد در محدودهٔ ابزارهای نوشتنی نیستند.
+
+
+## Phase 7 — OCR & Document Intelligence
+See `docs/PHASE7_OCR_DOCUMENT_INTELLIGENCE_FA.md`. Image intake, OCR extraction, company-scoped review, audit logging, and human-approved journal draft creation are available. Install Tesseract with Persian and English language packs for OCR.
